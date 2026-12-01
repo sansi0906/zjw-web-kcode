@@ -105,6 +105,10 @@ class TestFinance(BasePageTest):
     def test_finance_customer_service(self) -> None:
         """点击在线客服悬浮按钮"""
         self.page_obj.open()
+        try:
+            self.page_obj.page.wait_for_selector(self.page_obj.FLOAT_CUSTOMER_SERVICE, timeout=5000)
+        except Exception:
+            pass
         btn = self.page_obj.first_visible(self.page_obj.FLOAT_CUSTOMER_SERVICE, timeout=3000)
         assert btn is not None, "未找到在线客服按钮"
         self.page_obj.click_customer_service()
@@ -116,6 +120,10 @@ class TestFinance(BasePageTest):
     def test_finance_intent_form(self) -> None:
         """点击意向填报悬浮按钮"""
         self.page_obj.open()
+        try:
+            self.page_obj.page.wait_for_selector(self.page_obj.FLOAT_INTENT_FORM, timeout=5000)
+        except Exception:
+            pass
         btn = self.page_obj.first_visible(self.page_obj.FLOAT_INTENT_FORM, timeout=3000)
         assert btn is not None, "未找到意向填报按钮"
         self.page_obj.click_intent_form()

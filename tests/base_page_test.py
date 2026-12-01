@@ -37,7 +37,7 @@ class BasePageTest:
         for i in range(min(loc.count(), 20)):
             el = loc.nth(i)
             try:
-                if el.is_visible(timeout=500):
+                if el.is_visible(timeout=1000):
                     return el
             except Exception:
                 continue

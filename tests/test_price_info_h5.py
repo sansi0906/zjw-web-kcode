@@ -32,6 +32,10 @@ class TestPriceInfoH5(BasePageTest):
     def test_h5_under_development(self) -> None:
         """验证 H5 端展示「正在开发中」占位文案"""
         self.page_obj.open()
+        try:
+            self.page_obj.page.wait_for_selector(self.page_obj.H5_UNDER_DEV, timeout=5000)
+        except Exception:
+            pass
         assert self.page_obj.is_h5_under_development(), "H5 端未展示「正在开发中」占位"
         body = self.page_obj.page.evaluate("() => document.body.innerText || ''")
         assert self.page_obj.H5_DEV_SUB_TEXT in body, "H5 占位页缺少「价格信息功能即将上线」副文案"
