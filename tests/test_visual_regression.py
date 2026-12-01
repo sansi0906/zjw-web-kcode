@@ -37,8 +37,8 @@ def _diff_ratio(a: Path, b: Path) -> float:
     return area / float(img_a.size[0] * img_a.size[1])
 
 
-def _capture(page: Page, name: str, request: pytest.FixtureRequest, selector: str = "header") -> None:
-    """对静态区域截图对比（站点主体内容动态，整页对比噪声过大）"""
+def _capture(page: Page, name: str, request: pytest.FixtureRequest, selector: str = "header", url: str = None) -> None:
+    """对静态区域截图对比"""
     if not request.config.getoption("--visual"):
         pytest.skip("视觉回归默认关闭，使用 --visual 开启")
     baseline_dir = Path(request.config.getoption("--visual-baseline") or BASELINE_DIR)
@@ -47,7 +47,8 @@ def _capture(page: Page, name: str, request: pytest.FixtureRequest, selector: st
     baseline = baseline_dir / f"{name}.png"
     current = baseline_dir / f"{name}.current.png"
 
-    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=30000)
+    target_url = url or settings.base_url
+    page.goto(target_url, wait_until="domcontentloaded", timeout=30000)
     try:
         page.wait_for_load_state("networkidle", timeout=10000)
     except Exception:
@@ -83,3 +84,14 @@ class TestVisualRegression:
     @pytest.mark.h5
     def test_home_visual_h5(self, h5_page: Page, request: pytest.FixtureRequest) -> None:
         _capture(h5_page, "home_h5_iphone12", request)
+    @allure.story("产业金融")
+    @allure.title("Web 产业金融首屏视觉基线")
+    @allure.severity(allure.severity_level.MINOR)
+    def test_finance_visual(self, page: Page, request: pytest.FixtureRequest) -> None:
+        _capture(page, "finance_web_desktop", request, selector="h1", url=settings.base_url.rstrip("/") + "/finance")
+
+    @allure.story("造价信息")
+    @allure.title("Web 造价信息首屏视觉基线")
+    @allure.severity(allure.severity_level.MINOR)
+    def test_price_info_visual(self, page: Page, request: pytest.FixtureRequest) -> None:
+        _capture(page, "price_info_web_desktop", request, selector="h1", url=settings.base_url.rstrip("/") + "/priceInfo")

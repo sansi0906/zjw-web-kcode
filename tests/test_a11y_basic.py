@@ -114,3 +114,26 @@ class TestA11yBasic:
         page.goto(settings.base_url.rstrip("/") + "/supplyHall", wait_until="domcontentloaded", timeout=25000)
         missing = _unlabelled_inputs(page)
         assert not [m for m in missing if "search" in m.lower()], f"搜索框缺少标签: {missing[:3]}"
+    @allure.story("可访问名称")
+    @allure.title("产业金融页面按钮具备可访问名称")
+    @allure.severity(allure.severity_level.MINOR)
+    def test_finance_buttons_accessible_name(self, page: Page) -> None:
+        page.goto(settings.base_url.rstrip("/") + "/finance", wait_until="domcontentloaded", timeout=25000)
+        total, unnamed = _button_names(page)
+        allure.attach(f"按钮总数={total}, 无名称={unnamed}", name="产业金融按钮可访问名称", attachment_type=allure.attachment_type.TEXT)
+        if total == 0:
+            return
+        ratio = unnamed / total
+        assert ratio <= 0.2, f"无名称按钮占比过高: {unnamed}/{total}"
+
+    @allure.story("可访问名称")
+    @allure.title("造价信息查询页面按钮具备可访问名称")
+    @allure.severity(allure.severity_level.MINOR)
+    def test_price_info_buttons_accessible_name(self, page: Page) -> None:
+        page.goto(settings.base_url.rstrip("/") + "/priceInfo", wait_until="domcontentloaded", timeout=25000)
+        total, unnamed = _button_names(page)
+        allure.attach(f"按钮总数={total}, 无名称={unnamed}", name="造价信息按钮可访问名称", attachment_type=allure.attachment_type.TEXT)
+        if total == 0:
+            return
+        ratio = unnamed / total
+        assert ratio <= 0.2, f"无名称按钮占比过高: {unnamed}/{total}"
