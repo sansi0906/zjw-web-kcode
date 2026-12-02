@@ -124,14 +124,14 @@ class TestHomePage(BasePageTest):
         home_page_shared.take_screenshot("font_consistency", "info")
 
     @allure.story("字体一致性")
-    @allure.title("首页服务卡片标题字体一致性")
+    @allure.title("首页服务区块标题字体一致性")
     @allure.severity(allure.severity_level.MINOR)
     def test_service_card_title_font_consistency(self, home_page_shared: HomePage) -> None:
-        """验证首页服务卡片H3标题字体样式一致
+        """验证首页服务区块H3标题字体样式一致
 
-        供应大厅、劳务对接、AI+工具集等服务卡片标题应使用相同的字体样式。
+        产业链供需对接、智能建造、公共信息服务、建筑金融服务、产业政策等区块标题应使用相同的字体样式。
         """
-        card_titles = ["供应大厅", "劳务对接", "AI+工具集", "金融服务", "建筑机器人", "智慧工地"]
+        card_titles = ["产业链供需对接", "智能建造", "公共信息服务", "建筑金融服务", "产业政策"]
         style_keys = ["fontFamily", "fontSize", "fontWeight", "color"]
         styles = {}
         for title in card_titles:
@@ -150,7 +150,7 @@ class TestHomePage(BasePageTest):
                 )
                 styles[title] = style
 
-        assert len(styles) >= 2, f"仅找到 {len(styles)} 个服务卡片标题: {list(styles.keys())}"
+        assert len(styles) >= 2, f"仅找到 {len(styles)} 个服务区块标题: {list(styles.keys())}"
 
         first_title = list(styles.keys())[0]
         first_style = styles[first_title]

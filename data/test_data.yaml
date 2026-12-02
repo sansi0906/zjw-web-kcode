@@ -102,12 +102,11 @@ font_tests:
       scroll_into_view: true
     service_card_title:
       texts:
-      - 供应大厅
-      - 劳务对接
-      - AI+工具集
-      - 金融服务
-      - 建筑机器人
-      - 智慧工地
+      - 产业链供需对接
+      - 智能建造
+      - 公共信息服务
+      - 建筑金融服务
+      - 产业政策
       selector: h3:has-text('{text}')
       style_keys:
       - fontFamily

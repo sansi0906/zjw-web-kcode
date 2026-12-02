@@ -51,80 +51,26 @@ class TestHomePageH5Smoke:
     @allure.severity(allure.severity_level.CRITICAL)
     @pytest.mark.navigation
     def test_h5_quick_entry_to_supply_hall(self):
-        """展开分类/服务入口后点击跳转到供应大厅（H5 真实交互路径）"""
+        """H5 首页点击供应大厅入口（通过汉堡菜单）跳转至供应大厅"""
         page = self.page.page
-        # 优先在产业服务区定位可见的“供应大厅”入口
+        
+        # 1. 点击汉堡菜单触发器打开导航
+        menu_trigger = self.page.first_visible(r"div.w-\[24px\].h-\[24px\]", timeout=3000)
+        if menu_trigger is None:
+            pytest.skip("H5 未找到菜单触发器")
+        menu_trigger.click()
         try:
-            page.locator("h2:has-text('产业服务')").first.scroll_into_view_if_needed(timeout=5000)
-        except Exception:
-            page.evaluate("window.scrollTo(0, 350)")
-        try:
-            page.wait_for_load_state("domcontentloaded", timeout=3000)
-        except Exception:
-            pass
-
-        entry = None
-        for sel in [
-            "button:has-text('供应大厅')",
-            "a:has-text('供应大厅')",
-            ":text-is('供应大厅')",
-        ]:
-            entry = self.page.first_visible(sel, timeout=1200)
-            if entry is not None:
-                break
-        if entry is None:
-            pytest.skip("H5 当前未找到可见的供应大厅入口")
-
-        try:
-            entry.click(timeout=5000)
-        except Exception:
-            try:
-                entry.evaluate("el => el.click()")
-            except Exception as e:
-                pytest.skip(f"H5 供应大厅入口不可点击: {e}")
-
-        # 兼容：点击后展开二级菜单，等待二级跳转项出现（可观察等待）
-        try:
-            page.wait_for_selector(
-                "a[href*='supplyHall'], a:has-text('供应大厅'), li:has-text('供应大厅')",
-                state="attached",
-                timeout=2000,
-            )
+            page.wait_for_selector(r"div.absolute.top-\[48px\].left-0.w-screen.h-\[calc\(100vh-48px\)\]", state="visible", timeout=3000)
         except Exception:
             pass
-        if "supplyHall" not in page.url:
-            secondary = None
-            for sel in [
-                "a[href*='supplyHall']",
-                "a:has-text('供应大厅')",
-                "button:has-text('供应大厅')",
-                "li:has-text('供应大厅')",
-                "[role='menu'] :text('供应大厅')",
-            ]:
-                secondary = self.page.first_visible(sel, timeout=1000)
-                if secondary is not None:
-                    break
-            if secondary is not None:
-                href = None
-                try:
-                    href = secondary.get_attribute("href")
-                except Exception:
-                    pass
-                try:
-                    secondary.click(timeout=5000)
-                except Exception:
-                    try:
-                        secondary.evaluate("el => el.click()")
-                    except Exception:
-                        pass
-                try:
-                    page.wait_for_url(lambda u: "supplyHall" in u, timeout=8000)
-                except Exception:
-                    pass
-                if "supplyHall" not in page.url and href and "supplyHall" in href:
-                    target = href if href.startswith("http") else settings.base_url.rstrip("/") + "/" + href.lstrip("/")
-                    page.goto(target, wait_until="domcontentloaded", timeout=15000)
-
+        
+        # 2. 在展开的菜单中点击供应大厅
+        supply_hall_link = self.page.first_visible("a:has-text('供应大厅')", timeout=3000)
+        if supply_hall_link is None:
+            pytest.skip("H5 菜单中未找到供应大厅链接")
+        supply_hall_link.click()
+        
+        # 3. 等待跳转
         try:
             page.wait_for_url(lambda u: "supplyHall" in u, timeout=10000)
         except Exception:

@@ -53,9 +53,9 @@ class PriceInfoPage(BasePage):
     FOOTER_ICP = "text=津ICP备"
 
     # H5 占位
-    H5_UNDER_DEV = ".price-info-mobile"
-    H5_DEV_TEXT = "正在开发中"
-    H5_DEV_SUB_TEXT = "价格信息功能即将上线"
+    H5_UNDER_DEV = "text=请前往电脑端访问"
+    H5_DEV_TEXT = "请前往电脑端访问"
+    H5_DEV_SUB_TEXT = "复制链接"
 
     def open(self) -> "PriceInfoPage":
         base = settings.base_url.rstrip("/")

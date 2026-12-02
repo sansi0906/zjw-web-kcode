@@ -54,6 +54,7 @@ class HomePage(BasePage):
 
     # ==================== 服务链接区 ====================
     SERVICE_STATS = "span[class*='cursor-default'][class*='bg-white/25'][class*='text-[#1653FF]']"
+    SERVICE_STATS_NUMBERS = ".max-w-\\[132px\\].overflow-hidden.text-ellipsis.whitespace-nowrap.text-\\[32px\\]"
     SERVICE_STATS_MOBILE = "span[class*='cursor-default'], .stats span, [class*='stats'] span"
 
     # ==================== 产业服务 ====================
@@ -325,14 +326,18 @@ class HomePage(BasePage):
         return self.page.locator(self.SERVICE_STATS).count()
 
     def get_service_stats_texts(self) -> list[str]:
-        """获取统计数字文本"""
-        if self.is_mobile():
-            stats = self.page.locator(self.SERVICE_STATS_MOBILE)
-        else:
-            stats = self.page.locator(self.SERVICE_STATS)
+        """获取统计数字文本（标签+数值）"""
         texts = []
+        # 获取标签
+        stats = self.page.locator(self.SERVICE_STATS)
         for i in range(stats.count()):
             text = stats.nth(i).text_content()
+            if text and text.strip():
+                texts.append(text.strip())
+        # 获取数值
+        nums = self.page.locator(self.SERVICE_STATS_NUMBERS)
+        for i in range(nums.count()):
+            text = nums.nth(i).text_content()
             if text and text.strip():
                 texts.append(text.strip())
         return texts
