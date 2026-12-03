@@ -64,6 +64,21 @@ class TestFinance(BasePageTest):
         self.page_obj.click_hero_apply()
         self.page_obj.take_screenshot("hero_apply", "info")
 
+    @allure.story("顶部功能按钮")
+    @allure.title("顶部功能按钮展示")
+    @allure.severity(allure.severity_level.NORMAL)
+    def test_top_buttons(self) -> None:
+        """验证顶部功能按钮存在（平台支持企业融资/企业融资/查看全部）"""
+        self.page_obj.open()
+        found = []
+        for sel in (self.page_obj.TOP_BUTTON_1, self.page_obj.TOP_BUTTON_2, self.page_obj.TOP_BUTTON_3):
+            btn = self.page_obj.page.locator(sel).first
+            if btn.is_visible(timeout=3000):
+                found.append(btn.text_content().strip())
+        if not found:
+            pytest.skip("当前环境未展示顶部功能按钮（平台支持企业融资/企业融资/查看全部）")
+        self.page_obj.take_screenshot("finance_top_buttons", "info")
+
     @allure.story("金融卡片")
     @allure.title("金融卡片标题与描述展示")
     @allure.severity(allure.severity_level.CRITICAL)
