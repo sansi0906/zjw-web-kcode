@@ -35,12 +35,14 @@ navigation:
     nav_links:
     - text: 首页
       url_fragment: /
-    - text: 价格信息
-      url_fragment: priceInfo
     - text: 供应大厅
       url_fragment: supplyHall
     - text: 智能建造
       url_fragment: intelligentConstruction
+    - text: 价格信息
+      url_fragment: priceInfo
+    - text: 产业金融
+      url_fragment: finance
     - text: 重点项目
       url_fragment: keyProject
     - text: 产业政策
@@ -49,8 +51,6 @@ navigation:
       url_fragment: industryAssociation
     - text: 成果转化
       url_fragment: achievementTransformation
-    - text: 产业金融
-      url_fragment: finance
 filter_tabs:
   key_projects:
   - 房建项目
@@ -77,6 +77,246 @@ carousel:
 login:
   invalid_account: "13800138000"
   invalid_code: "000000"
+
+# ===== 首页改版测试数据 =====
+all_services:
+  categories:
+    - name: 产业链供需对接
+      sub_categories:
+        - 建筑建材
+        - 机械设备
+        - 劳务用工
+    - name: 智能建造
+      sub_categories:
+        - AI数字工具集
+        - 示范企业
+        - 优质项目
+    - name: 公共信息服务
+      sub_categories:
+        - 企业信息查询
+        - 造价信息
+        - 产业协会
+    - name: 建筑金融服务
+      sub_categories:
+        - 支付担保
+        - 供应链金融
+        - 意外伤害保险
+    - name: 产业政策
+      sub_categories:
+        - 政策资讯
+        - 行业动态
+        - 政策解读
+        - 会展活动
+
+banner:
+  min_count: 2
+  buttons:
+    - text: 进入供需对接
+      url_fragment: supplyHall
+    - text: 体验AI工具集
+      url_fragment: aiToolkit
+
+quick_entries:
+  - name: 快速发布需求
+    desc: 发布采购需求信息
+    login_required: true
+  - name: 发布供给商品
+    desc: 建材设备一键上架
+    login_required: true
+  - name: 求购询价
+    desc: 快速匹配供应商
+    login_required: false
+    modal_title: 立即发布采购需求
+    fields:
+      - name: 采购商品名称
+        max_length: 15
+      - name: 姓名
+        max_length: 8
+  - name: 智能建造申报
+    desc: 示范企业场景入口
+    login_required: true
+    fields:
+      - name: 公司名称
+        max_length: 15
+      - name: 电话
+        pattern: 手机号
+
+right_side_login_bar:
+  unlogged_text: 欢迎来到天津建筑产业平台
+  login_button_text: 立即登录
+
+industry_chain_supply_demand:
+  module_title: 产业链供需对接
+  stats_items:
+    - name: 商品SKU总数
+      unit: 个
+    - name: 累计成交订单
+      unit: 单
+    - name: 平台供应商
+      unit: 家
+    - name: 完成采购需求
+      unit: 条
+  categories:
+    - name: 建筑建材
+      sub:
+        - name: 土建
+          category1Id: "1000001"
+          category2Id: "2000001"
+        - name: 混凝土
+          category1Id: "1000001"
+          category2Id: "2000003"
+        - name: 装饰装修
+          category1Id: "1000005"
+    - name: 机械设备
+      sub:
+        - name: 塔式起重机
+          category1Id: "1000007"
+          category2Id: "2000038"
+        - name: 智能设备
+          category1Id: "2406600782372388864"
+        - name: 土方机械
+          category1Id: "1000007"
+          category2Id: "2000035"
+    - name: 劳务用工
+      sub:
+        - name: 劳务用工
+          category1Id: "1865280388493422592"
+        - name: 工程管理
+          category1Id: "2333454478537261056"
+        - name: 人机协同班组
+          category1Id: "2505359044276060160"
+    - name: 产业需求
+      sub:
+        - name: 建筑建材需求
+        - name: 机械设备需求
+        - name: 劳务用工需求
+  selected_brands:
+    - name: 土建
+      category1Id: "1000001"
+    - name: 装饰装修
+      category1Id: "1000005"
+    - name: 智能设备
+      category1Id: "2406600782372388864"
+    - name: 专业设备
+      category1Id: "1000008"
+    - name: 起重机械
+      category1Id: "1000007"
+      category2Id: "2000038"
+
+intelligent_construction:
+  module_title: 智能建造
+  stats_items:
+    - name: 在库优质项目
+      unit: 个
+    - name: 累计应用场景
+      unit: 个
+    - name: 平台AI智能体
+      unit: 个
+    - name: 服务工程项目
+      unit: 个
+  ai_tools:
+    - name: AI数字工具集
+      sub_tools:
+        - 建筑学长AI
+        - 天工智审
+        - TransBIM
+  merchant_enterprises:
+    - 中铁十八局集团
+    - 中建科技集团
+    - 中建西部建设
+  project_types:
+    - 房建项目
+    - 市政项目
+    - 其他项目
+  technology_products:
+    - name: 标准与新技术
+      sub:
+        - 智能建造标准
+        - 新技术新产品
+        - 场景申报入口
+
+public_info_services:
+  module_title: 公共信息服务
+  entries:
+    - name: 企业信息查询
+      url_fragment: merchant
+    - name: 造价信息
+      url_fragment: priceInfo
+    - name: 产业协会
+      url_fragment: industryAssociation
+    - name: 政策法规
+      url_fragment: industryNews
+    - name: 投标信息推荐
+  tender_info:
+    bid_list_type: 10
+    win_list_type: 20
+
+construction_finance:
+  module_title: 建筑金融服务
+  products:
+    - name: 支付担保
+      button_text: 立即体验
+      url_fragment: paymentGuarantee
+    - name: 履约担保
+      button_text: 查看详情
+      url_fragment: finance/detail/performance
+    - name: 农民工工资支付担保
+      button_text: 查看详情
+      url_fragment: finance/detail/wage-guarantee
+    - name: 项目融资
+      button_text: 查看详情
+    - name: 票据融资
+      button_text: 立即体验
+    - name: 订单融资
+      button_text: 查看详情
+    - name: 建筑工人意外险
+      button_text: 查看详情
+    - name: 雇主责任险
+      button_text: 查看详情
+
+industry_policy:
+  module_title: 产业政策
+  tabs:
+    - name: 政策资讯
+      more_button: 更多政策
+    - name: 行业动态
+      more_button: 更多政策
+    - name: 政策解读
+      more_button: 更多政策
+    - name: 会展活动
+      more_button: 更多活动
+      url_fragment: exhibitionActivity
+
+price_info:
+  reset_button_text: 重置
+  search_button_text: 搜索
+  category_tree:
+    default_expanded: 全部材料
+  verification_code:
+    validity_minutes: 5
+    internal_accounts_bypass: true
+
+general_compatibility:
+  performance:
+    max_first_screen_load_seconds: 3
+  browsers: [Chrome, Edge]
+  resolutions_pc:
+    - "1920x1080"
+    - "1600x900"
+    - "1366x768"
+    - "1280x720"
+  resolutions_h5:
+    - "375x667"
+    - "390x844"
+  footer:
+    slogan: 赋能数字产业链，驱动数字化转型新未来
+    phone: 400-115-0629
+    nav_groups:
+      - 供应大厅
+      - 产业政策
+      - 智能建造
+      - 重点项目
+      - 关于和入驻
 page_assertions:
   industry_news:
     loaded_text: 产业新闻
