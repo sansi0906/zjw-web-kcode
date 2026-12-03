@@ -123,6 +123,28 @@ class IndustryNewsPage(BasePage):
                 except Exception:
                     pass
 
+    def get_active_tab(self) -> str:
+        """获取当前激活的 Tab"""
+        try:
+            active = self.page.evaluate(
+                """() => {
+                const btns = document.querySelectorAll('button');
+                for (const b of btns) {
+                    const text = (b.textContent || '').trim();
+                    if (!text) continue;
+                    const cls = b.className || '';
+                    if (cls.includes('bg-gradient') || cls.includes('from-') || cls.includes('text-white') || 
+                        cls.includes('active') || cls.includes('selected')) {
+                        return text;
+                    }
+                }
+                return '';
+                }"""
+            )
+            return active
+        except Exception:
+            return ""
+
     def assert_filter_works(self, filter_name: str) -> None:
         """断言筛选生效（列表非空，且切换后内容变化）"""
         self.assert_filter_effective(filter_name)

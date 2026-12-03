@@ -20,10 +20,6 @@ class TestCloudServiceFonts(BasePageTest):
     page_name = "云服务"
     page_fixture_name = "cloud_service_page"
 
-    # 云服务页面已从首页导航移除，顶部导航完整性/高亮用例不适用
-    EXPECTED_NAV_TEXTS = []
-    SKIP_NAV_ACTIVE_ASSERT = True
-
     @allure.story("字体一致性")
     @allure.title("云服务名称字体一致性")
     @allure.severity(allure.severity_level.MINOR)

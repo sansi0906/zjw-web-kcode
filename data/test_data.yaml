@@ -62,9 +62,12 @@ search_keywords:
   home_page:
     normal: 钢筋
     empty: zzz不存在的关键词zzz
-  supply_hall: 钢筋
-  demand_page: 钢筋
-  industry_association: 混凝土
+  supply_hall:
+    normal: 钢筋
+  demand_page:
+    normal: 钢筋
+  industry_association:
+    normal: 混凝土
   common_empty: zzzxxyyynonexist9999
 carousel:
   web:

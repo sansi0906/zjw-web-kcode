@@ -39,11 +39,15 @@ class FinancePage(BasePage):
 
     # 申报入口按钮（Web 旧结构）
     HERO_BUTTON_APPLY = "text=申请融资"
+    HERO_APPLY_BTN = "text=立即申请金融产品"  # Actual hero button text
 
     # 顶部功能按钮（Web 旧结构）
     TOP_BUTTON_1 = "text=平台支持企业融资"
     TOP_BUTTON_2 = "text=企业融资"
     TOP_BUTTON_3 = "text=查看全部"
+
+    # 底部申请按钮
+    BOTTOM_APPLY_BTN = "button:has-text('立即申请金融产品')"
 
     # 悬浮功能区
     FLOAT_CUSTOMER_SERVICE = "div:has-text('在线客服')"

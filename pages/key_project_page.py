@@ -43,6 +43,10 @@ class KeyProjectsPage(BasePage):
     BTN_发布需求 = "text=发布需求"
     BTN_查看全部 = "text=查看全部"
 
+    # Aliases for test compatibility
+    PUBLISH_PROJECT_BTN = BTN_发布项目
+    PUBLISH_DEMAND_BTN = BTN_发布需求
+
     # ==================== 项目卡片 ====================
     PROJECT_CARD = ".key-project-content .n-card, .n-card"
     # 移动端项目卡片选择器

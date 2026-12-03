@@ -34,6 +34,10 @@ class SupplyHallPage(BasePage):
     FLOAT_CUSTOMER_SERVICE = ".floating-action-item:has-text('联系客服')"
     FLOAT_INTENT_FORM = ".floating-action-item:has-text('意向填报')"
 
+    # Aliases for test compatibility
+    PUBLISH_PRODUCT_BTN = FLOAT_PUBLISH
+    INQUIRY_BTN = FLOAT_INQUIRY
+
     # ==================== 页脚 ====================
     FOOTER_SERVICE_PHONE = "text=400-115-0629"
     FOOTER_ICP = "text=津ICP备"
@@ -128,6 +132,16 @@ class SupplyHallPage(BasePage):
         if btn.is_visible():
             btn.click()
             self.wait_for_load()
+
+    def click_category_view_all(self, cat_name: str) -> None:
+        """点击分类区块的查看全部（先点击分类，再点击查看全部）"""
+        self.click_category(cat_name)
+        self.click_view_all()
+
+    # Aliases for test compatibility
+    def click_first_product(self) -> None:
+        """点击第一个商品（别名）"""
+        self.click_first_supply_item()
 
     # ==================== 分类筛选操作 ====================
 

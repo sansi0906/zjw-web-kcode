@@ -757,6 +757,7 @@ class TestHomePageH5Smoke:
     @allure.title("H5-Esc 关闭菜单")
     @allure.severity(allure.severity_level.MINOR)
     @pytest.mark.navigation
+    @pytest.mark.h5
     @pytest.mark.skip(reason="H5 菜单未实现 Esc 关闭（站点已知限制，已记录）")
     def test_h5_menu_escape_close(self):
         self._open_h5_menu()

@@ -392,6 +392,81 @@ def h5_page(browser: Browser) -> Page:
     page.close()
 
 
+@pytest.fixture(scope="function")
+def logged_in_page(browser: Browser) -> Page:
+    """Function 级已登录 Page（自动完成登录流程）"""
+    page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    base = "http://172.16.1.165:3200"
+    page.goto(base, wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(3000)
+
+    # 登录流程
+    login_btn = page.locator("text=登录").first
+    if login_btn.is_visible():
+        login_btn.click()
+        page.wait_for_timeout(3000)
+        phone = page.locator("input[placeholder='请输入账号']").first
+        phone.fill("15522719628")
+        code_input = page.locator("input[placeholder='请输入验证码']").first
+        code_input.fill("000000")
+        try:
+            agree = page.locator(".n-checkbox:has-text('我已阅读并同意')").first
+            if agree.is_visible():
+                agree.click()
+                page.wait_for_timeout(500)
+        except Exception:
+            pass
+        submit = page.locator("button:has-text('登录')").first
+        if submit.is_visible():
+            submit.click()
+            page.wait_for_timeout(10000)
+
+    yield page
+    page.close()
+
+
+@pytest.fixture(scope="function")
+def h5_logged_in_page(browser: Browser) -> Page:
+    """Function 级 H5 已登录 Page（移动端设备仿真 + 登录）"""
+    device_name = "iPhone 12" if "iPhone 12" in PLAYWRIGHT_DEVICES else ""
+    if device_name:
+        device = PLAYWRIGHT_DEVICES.get(device_name)
+        if device:
+            page = browser.new_page(**device)
+        else:
+            page = browser.new_page(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+    else:
+        page = browser.new_page(viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+
+    base = "http://172.16.1.165:3200"
+    page.goto(base, wait_until="domcontentloaded", timeout=30000)
+    page.wait_for_timeout(3000)
+
+    # 登录流程（H5）
+    login_btn = page.locator("text=登录").first
+    if login_btn.is_visible():
+        login_btn.click()
+        page.wait_for_timeout(3000)
+        phone = page.locator("input[placeholder='请输入账号']").first
+        phone.fill("15522719628")
+        code_input = page.locator("input[placeholder='请输入验证码']").first
+        code_input.fill("000000")
+        try:
+            agree = page.locator(".n-checkbox:has-text('我已阅读并同意')").first
+            if agree.is_visible():
+                agree.click()
+                page.wait_for_timeout(500)
+        except Exception:
+            pass
+        submit = page.locator("button:has-text('登录')").first
+        if submit.is_visible():
+            submit.click()
+            page.wait_for_timeout(10000)
+
+    yield page
+    page.close()
+
+
 @pytest.fixture(scope="module")
 def shared_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
     """
