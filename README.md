@@ -89,6 +89,15 @@ python -m pytest -n auto -m "not serial" -q
 
 # 完整运行并生成 Allure + 自定义 HTML + BUG 清单
 python run_tests.py --tester "张三" --remark "回归"
+
+# 只跑某一端，避免每次收集 tests/mixed、tests/api
+python run_tests.py --web-only
+python run_tests.py --h5-only
+python run_tests.py --unit-only
+
+# 站点 YAML 变更后，定位受影响的用例编号和文件
+python scripts/yaml_impact.py --files data/site/supply_hall_web.yaml
+python scripts/yaml_impact.py --base origin/main --head HEAD
 ```
 
 ## 设计约定
@@ -110,7 +119,7 @@ python -m pytest tests/unit -q
 pre-commit run --all-files
 ```
 
-- `ruff` 覆盖全仓；`pyright` 覆盖 `config/`、`support/`、`pages/`、`tests/unit`，业务用例目录逐步收紧。
+- `ruff` 覆盖全仓；`pyright` 覆盖 `config/`、`support/`、`pages/`、`tests/unit`、`tests/web`、`tests/h5`。
 - CI 在 `.github/workflows/quality.yml`：ruff + pyright + 单测 + 全量 collect。
 - 本地提交前可启用 `pre-commit install`。
 

@@ -30,13 +30,14 @@ def base() -> str:
 
 
 @pytest.fixture
-def asn_h5(h5_page):
-    h5_page.goto(base() + ROUTE, wait_until="domcontentloaded", timeout=45000)
-    h5_page.wait_for_function(
-        "() => (document.body.innerText || '').includes('请前往电脑端访问')",
-        timeout=15000,
-    )
-    return h5_page
+def asn_h5(open_h5):
+    def _pc_guide(p):
+        return p.wait_for_function(
+            "() => (document.body.innerText || '').includes('请前往电脑端访问')",
+            timeout=15000,
+        )
+
+    return open_h5(ROUTE, selector=None, wait=_pc_guide, settle_ms=0)
 
 
 @allure.story(MODULE)

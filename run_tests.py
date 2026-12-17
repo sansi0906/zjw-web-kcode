@@ -5,6 +5,9 @@
     python run_tests.py --env staging --headless
     python run_tests.py --screenshot-all
     python run_tests.py --parallel 4
+    python run_tests.py --web-only
+    python run_tests.py --h5-only
+    python run_tests.py --unit-only
 """
 from __future__ import annotations
 
@@ -130,6 +133,7 @@ def run_tests(
     platform: str | None = None,
     device_name: str = "",
     mobile: bool = False,
+    suite: str = "all",
 ) -> tuple[int, str]:
     """运行测试，返回 (exit_code, run_dir)"""
     if mobile:
@@ -157,6 +161,7 @@ def run_tests(
         print(f"视口: {viewport_width}x{viewport_height}")
     print(f"无头模式: {settings.browser_config.headless}")
     print(f"并行数: {parallel}")
+    print(f"用例范围: {suite}")
     if screenshot_all:
         print("截图模式: 全部测试截图")
     print("=" * 60 + "\n")
@@ -173,9 +178,15 @@ def run_tests(
     env["SCREENSHOT_DIR"] = os.path.join(reports_dir, "screenshots", os.path.basename(run_dir))
 
     # 构建 pytest 命令
+    targets = {
+        "web": "tests/web",
+        "h5": "tests/h5",
+        "unit": "tests/unit",
+    }
+    target = targets.get(suite, "tests/")
     cmd = [
         sys.executable, "-m", "pytest",
-        "tests/",
+        target,
         "-v",
         "--tb=short",
         "--alluredir", os.path.join(run_dir, "allure-results"),
@@ -294,6 +305,13 @@ def main() -> int:
     parser.add_argument("--device-name", default="",
                         help="Playwright 设备名称（如 'iPhone 12', 'iPhone 12 Pro', 'Pixel 5'）")
     parser.add_argument("--mobile", action="store_true", help="等价于 --platform h5（快捷参数）")
+    suite_group = parser.add_mutually_exclusive_group()
+    suite_group.add_argument("--web-only", action="store_true",
+                             help="只运行 tests/web（PC Web 用例）")
+    suite_group.add_argument("--h5-only", action="store_true",
+                             help="只运行 tests/h5（H5 用例，自动使用 h5 平台）")
+    suite_group.add_argument("--unit-only", action="store_true",
+                             help="只运行 tests/unit（不启动浏览器）")
     parser.add_argument("--parallel", type=int, default=None,
                         help="并行运行数（默认取 PARALLEL_WORKERS），1=不并行")
 
@@ -313,6 +331,13 @@ def main() -> int:
     if args.clean_old:
         clean_all(reports_dir, keep_days=args.keep_days)
 
+    suite = "web" if args.web_only else "h5" if args.h5_only else "unit" if args.unit_only else "all"
+    platform = args.platform
+    if suite == "web" and not platform:
+        platform = "web"
+    elif suite == "h5" and not platform:
+        platform = "h5"
+
     exit_code, actual_run_dir = run_tests(
         tester=args.tester,
         remark=args.remark,
@@ -325,9 +350,10 @@ def main() -> int:
         headless=args.headless,
         headed=args.no_headless,
         parallel=args.parallel,
-        platform=args.platform,
+        platform=platform,
         device_name=args.device_name,
         mobile=args.mobile,
+        suite=suite,
     )
 
     report_file = generate_html_report(

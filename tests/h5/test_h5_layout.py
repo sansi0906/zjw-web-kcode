@@ -9,7 +9,7 @@ from pages.components.h5 import H5Home
 from config.settings import settings
 from support.case_ids import case, case_seq
 from support.ui import click_until_url, settle, wait_until
-from tests.h5.conftest import IPHONE_12
+from tests.fixtures.browser import h5_device_kwargs
 
 pytestmark = [pytest.mark.homepage, pytest.mark.h5, pytest.mark.responsive]
 
@@ -21,8 +21,8 @@ SCROLLER = """() => {const sc = [...document.querySelectorAll('div')].filter(e =
    return sc ? {sh: sc.scrollHeight, ch: sc.clientHeight, top: sc.scrollTop} : null;}"""
 
 
-def _page(browser, width: int, height: int, dpr: int = 3):
-    cfg = dict(IPHONE_12)
+def _page(browser, request, width: int, height: int, dpr: int = 3):
+    cfg = dict(h5_device_kwargs(request))
     cfg["viewport"] = {"width": width, "height": height}
     cfg["device_scale_factor"] = dpr
     return browser.new_page(**cfg)
@@ -132,8 +132,8 @@ def test_h5_no_horizontal_overflow(h5) -> None:
     ],
     layer="flow",
 )
-def test_h5_viewport_375_414(browser, width, height) -> None:
-    page = _page(browser, width, height)
+def test_h5_viewport_375_414(browser, request, width, height) -> None:
+    page = _page(browser, request, width, height)
     try:
         page.goto(settings.base_url, wait_until="load", timeout=60000)
         home = H5Home(page).ready()

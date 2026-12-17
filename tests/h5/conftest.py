@@ -1,24 +1,54 @@
 # -*- coding: utf-8 -*-
-"""H5 用例的基础夹具：iPhone 12 设备仿真 + H5Home 组件实例。"""
+"""H5 用例的基础夹具：设备仿真、统一打开页面与 H5Home 实例。"""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
+from playwright.sync_api import Page
 
 from config.settings import settings
 from pages.components.h5 import H5Home
-
-IPHONE_12 = {
-    "viewport": {"width": 390, "height": 844},
-    "device_scale_factor": 3,
-    "is_mobile": True,
-    "has_touch": True,
-    "user_agent": ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
-                   "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
-}
+from support.ui import settle
 
 
 @pytest.fixture
-def h5(h5_page) -> H5Home:
-    """已打开首页并等待首屏就绪的 H5 组件（h5_page 由 tests/fixtures/browser.py 提供，支持 --h5-device）"""
-    h5_page.goto(settings.base_url, wait_until="load", timeout=60000)
-    return H5Home(h5_page).ready()
+def open_h5(h5_page: Page):
+    """返回 open_h5(path, selector=..., wait=...) -> Page 的页面打开器。
+
+    与 tests/web/conftest.py:open_web 对齐：统一拼接站点地址、等待 DOM、
+    等待关键选择器，并按需 settle。页面对象自己还有 ready() 时传 settle_ms=0，
+    避免重复等待。
+    """
+
+    def _open(
+        path: str = "",
+        *,
+        selector: str | None = None,
+        wait: Callable[[Page], object] | None = None,
+        timeout: int = 60000,
+        settle_ms: int = 3000,
+    ) -> Page:
+        h5_page.goto(
+            settings.base_url.rstrip("/") + path,
+            wait_until="load",
+            timeout=timeout,
+        )
+        if selector:
+            h5_page.wait_for_selector(selector, state="visible", timeout=25000)
+        if wait:
+            try:
+                wait(h5_page)
+            except Exception:
+                pass
+        if settle_ms:
+            settle(h5_page, timeout=settle_ms)
+        return h5_page
+
+    return _open
+
+
+@pytest.fixture
+def h5(open_h5) -> H5Home:
+    """已打开首页并等待首屏就绪的 H5 页面（h5_page 支持 --h5-device）。"""
+    return H5Home(open_h5("", selector=None, settle_ms=0)).ready()

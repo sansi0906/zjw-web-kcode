@@ -15,7 +15,6 @@ from __future__ import annotations
 import pytest
 import allure
 
-from config.settings import settings
 from pages.components.h5_finance import H5FINPage
 from support import registry
 from support.case_ids import case
@@ -31,14 +30,9 @@ def cfg() -> dict:
     return registry.site(SITE)
 
 
-def base() -> str:
-    return settings.base_url.rstrip("/")
-
-
 @pytest.fixture
-def fin_h5(h5_page) -> H5FINPage:
-    h5_page.goto(base() + cfg()["route"], wait_until="domcontentloaded", timeout=45000)
-    return H5FINPage(h5_page, SITE).ready()
+def fin_h5(open_h5) -> H5FINPage:
+    return H5FINPage(open_h5(cfg()["route"], settle_ms=0), SITE).ready()
 
 
 @allure.story(MODULE)

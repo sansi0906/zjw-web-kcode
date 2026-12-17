@@ -54,15 +54,13 @@ def base() -> str:
 
 
 @pytest.fixture
-def landing(h5_page) -> H5SupplyLanding:
-    h5_page.goto(base() + cfg()["routes"]["landing"], wait_until="load", timeout=60000)
-    return H5SupplyLanding(h5_page, SITE).ready()
+def landing(open_h5) -> H5SupplyLanding:
+    return H5SupplyLanding(open_h5(cfg()["routes"]["landing"], settle_ms=0), SITE).ready()
 
 
 @pytest.fixture
-def h5list(h5_page) -> H5SupplyList:
-    h5_page.goto(base() + SEARCH_URL, wait_until="load", timeout=60000)
-    return H5SupplyList(h5_page, SITE).ready()
+def h5list(open_h5) -> H5SupplyList:
+    return H5SupplyList(open_h5(SEARCH_URL, settle_ms=0), SITE).ready()
 
 
 # ==================== 落地页 ====================
