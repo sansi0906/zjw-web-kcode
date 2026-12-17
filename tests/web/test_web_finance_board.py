@@ -232,6 +232,7 @@ def test_abilities(fin) -> None:
 def test_ability_images(fin) -> None:
     imgs = poll_until(fin.page, fin.ability_images,
                       lambda i: i["nw"] <= 0 or not i["ok"], "服务能力配图", timeout_s=30)
+    assert imgs is not None, "服务能力配图轮询未返回结果"
     assert len(imgs) >= 4, f"图片数：{len(imgs)}"
 
 
@@ -249,6 +250,7 @@ def test_partners(fin) -> None:
     imgs = poll_until(fin.page, fin.partner_images,
                       lambda i: not i["ok"] or i["nw"] < cfg()["partners"]["img_min_width"],
                       "生态伙伴 logo", timeout_s=30)
+    assert imgs is not None, "生态伙伴 logo 轮询未返回结果"
     assert len(imgs) == cfg()["partners"]["count"], f"logo 数：{len(imgs)}"
 
 

@@ -80,6 +80,7 @@ def test_partner_wall(home_page) -> None:
 
     logos = poll_until(home_page, wall.logos,
                        lambda lg: not lg["complete"] or lg["natural"][0] == 0, "友情链接 logo")
+    assert logos is not None, "友情链接 logo 轮询未返回结果"
     assert len(logos) == cfg["count"], f"logo 数量不符: 期望 {cfg['count']}，实际 {len(logos)}"
     assert [lg["alt"] for lg in logos] == cfg["logos"], f"logo 顺序/名称不符: {[lg['alt'] for lg in logos]}"
 

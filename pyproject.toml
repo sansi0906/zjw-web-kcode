@@ -22,7 +22,7 @@ ignore = [
 "tests/**" = ["F841"]  # 测试里保留上下文变量，避免为 lint 改写断言
 
 [tool.pyright]
-include = ["config", "support", "pages", "tests/unit"]
+include = ["config", "support", "pages", "tests/unit", "tests/web", "tests/h5"]
 exclude = ["**/__pycache__", "reports", "归档"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"

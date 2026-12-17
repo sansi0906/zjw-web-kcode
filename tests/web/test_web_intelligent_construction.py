@@ -15,6 +15,8 @@ IC-W-001 ~ IC-W-051 智能建造（PC / 1920×1080）
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from support.ui import settle, settle_network
 
 import pytest
@@ -408,7 +410,7 @@ def test_std_click_detail(ic) -> None:
 # ==================== 标准详情 ====================
 
 @pytest.fixture
-def std_detail(ic) -> ICDetailPage:
+def std_detail(ic) -> Iterator[ICDetailPage]:
     url = ic.click_std(0)
     assert url, "未能打开标准详情"
     pg = [p for p in ic.page.context.pages if cfg()["standards"]["detail_path_prefix"] in p.url][-1]

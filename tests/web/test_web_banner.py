@@ -33,29 +33,21 @@ MODULE = "Banner与快捷入口"
 
 
 @pytest.fixture
-def home(page):
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
-    page.wait_for_selector(".banner-area", timeout=20000)
-    try:
-        page.wait_for_function(
+def home(open_web):
+    def _banner_images(p):
+        return p.wait_for_function(
             "() => [...document.querySelectorAll('.banner-area img')]"
             ".some(i => i.complete && i.naturalWidth > 0 && i.naturalHeight > 0)",
             timeout=10000,
         )
-    except Exception:
-        pass
-    settle(page, timeout=3000)
-    return page
+
+    return open_web("", selector=".banner-area", wait=_banner_images)
 
 
 @pytest.fixture
-def logged_home(page):
+def logged_home(open_web):
     """已登录首页（平台运营账号由本地 .env 的 TEST_ACCOUNT 提供，验证码固定 000000）"""
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
-    page.wait_for_selector(".user-card", timeout=20000)
-    settle(page, timeout=3000)
+    page = open_web("", selector=".user-card")
     login(page)
     return page
 
@@ -183,6 +175,8 @@ def test_banner_pause_on_hover(banner) -> None:
 
     banner.hover()
     hovered_src = banner.current_image()["src"]
+    # 时间窗口负向断言：验证“两个轮播周期内不切换”，不是页面加载等待，
+    # 因此不用 settle/wait_until 替代；换成网络稳定会漏掉暂停逻辑回归。
     banner.page.wait_for_timeout(int(interval * 2 * 1000))
     assert banner.current_image()["src"] == hovered_src, \
         f"悬停 {interval * 2:.0f}s 期间仍在自动切换，未暂停"

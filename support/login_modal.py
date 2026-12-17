@@ -70,7 +70,7 @@ class LoginModal:
     def open_pc(
         self,
         *,
-        trigger_selector: str = ".user-card-actions button",
+        trigger_selector: str,
         timeout_ms: int = 15000,
     ) -> "LoginModal":
         self.page.locator(trigger_selector).first.click()

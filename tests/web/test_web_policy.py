@@ -84,6 +84,7 @@ def test_policy_promo(floor) -> None:
         })""",
         _cfg()["selector"],
     )
+    assert imgs is not None, "左侧宣传图轮询未返回结果"
     big = [i for i in imgs if i["width"] > 100]
     assert big or has_bg, "左侧宣传图未渲染（既无大图 img，也无背景图）"
 

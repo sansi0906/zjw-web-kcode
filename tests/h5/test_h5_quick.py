@@ -113,6 +113,7 @@ def test_h5_publish_demand_logged_in(h5) -> None:
         retries=2,
         desc="发布需求未进入 requirementRelease",
     )
+    assert target is not None, "发布需求点击后未获得目标页面"
     assert "requirementRelease" in target.url, f"发布需求未进入发布页: {target.url}"
     if target is not page:
         target.close()
@@ -139,6 +140,7 @@ def test_h5_publish_supply_logged_in(h5) -> None:
         retries=2,
         desc="发布供给点击后未发生页面跳转",
     )
+    assert target is not None, "发布供给点击后未获得目标页面"
     url = target.url
     if target is not page:
         target.close()

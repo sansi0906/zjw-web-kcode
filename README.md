@@ -10,7 +10,7 @@ zjw-web-kcode/
 │   └── settings.py              # 环境、浏览器、视口、账号、报告配置；ENV_URLS 是环境地址唯一来源
 ├── pages/
 │   ├── base.py                  # BasePage / BaseComponent：open、wait_for_load、root、box、截图
-│   ├── base_page.py             # 兼容导出，实际实现仍在 pages/base.py
+│   ├── base_page.py             # 已废弃兼容导出，请改用 pages/base.py
 │   ├── home_page.py             # 首页页面聚合：header/banner/floors/footer 等
 │   └── components/              # 组件与板块页面对象（导航、楼层、供应大厅、H5 组件等）
 ├── tests/

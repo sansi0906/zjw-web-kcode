@@ -213,7 +213,7 @@ class HeroSidebar(BaseComponent):
 
     def click_login(self) -> None:
         LoginModal(self.page).open_pc(
-            trigger_selector=f"{self.cfg['user_card']['selector']} .user-card-actions button"
+            trigger_selector=registry.site(self.site)["login"]["trigger"]
         )
 
     # ---------- 资讯栏 ----------

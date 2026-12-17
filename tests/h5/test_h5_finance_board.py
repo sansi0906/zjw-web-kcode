@@ -147,6 +147,7 @@ def test_effect(fin_h5) -> None:
 def test_partners(fin_h5) -> None:
     imgs = poll_until(fin_h5.page, fin_h5.partner_images,
                       lambda i: i["nw"] <= 0 or not i["ok"], "H5 生态伙伴 logo")
+    assert imgs is not None, "H5 生态伙伴 logo 轮询未返回结果"
     assert len(imgs) == cfg()["partners"]["count"], f"logo 数：{len(imgs)}"
 
 

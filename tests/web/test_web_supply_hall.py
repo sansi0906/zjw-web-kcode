@@ -21,6 +21,8 @@ CONTENT-DRIFT 并 xfail，不阻塞回归。
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from support.ui import settle, settle_network
 
 import pytest
@@ -61,23 +63,21 @@ def base() -> str:
 # ==================== 夹具 ====================
 
 @pytest.fixture
-def hall(page) -> SupplyLanding:
+def hall(open_web) -> SupplyLanding:
     """1920×1080 打开供应大厅落地页，等商品卡渲染"""
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(base() + cfg()["routes"]["landing"], wait_until="domcontentloaded", timeout=45000)
+    page = open_web(cfg()["routes"]["landing"])
     return SupplyLanding(page, SITE).ready()
 
 
 @pytest.fixture
-def lst(page) -> SupplyList:
+def lst(open_web) -> SupplyList:
     """默认列表：建材出售 + 土建（6 个一级分类齐全的状态）"""
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(base() + SEARCH_URL, wait_until="domcontentloaded", timeout=45000)
+    page = open_web(SEARCH_URL)
     return SupplyList(page, SITE).ready()
 
 
 @pytest.fixture
-def detail(hall) -> SupplyDetail:
+def detail(hall) -> Iterator[SupplyDetail]:
     """从落地页第一张卡进详情（新标签页），用例结束时关闭"""
     page = hall.open_product(0)
     yield SupplyDetail(page, SITE).ready()

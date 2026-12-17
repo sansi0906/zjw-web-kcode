@@ -71,7 +71,7 @@ def login(
         submit_text=cfg["submit"],
     )
     modal.open_pc(
-        trigger_selector=cfg.get("trigger", ".user-card-actions button"),
+        trigger_selector=cfg["trigger"],
         timeout_ms=timeout_ms,
     )
     modal.fill(account, code).accept_consent().submit()

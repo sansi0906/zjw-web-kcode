@@ -18,14 +18,7 @@ IPHONE_12 = {
 
 
 @pytest.fixture
-def h5_page(browser):
-    page = browser.new_page(**IPHONE_12)
-    yield page
-    page.close()
-
-
-@pytest.fixture
 def h5(h5_page) -> H5Home:
-    """已打开首页并等待首屏就绪的 H5 组件"""
+    """已打开首页并等待首屏就绪的 H5 组件（h5_page 由 tests/fixtures/browser.py 提供，支持 --h5-device）"""
     h5_page.goto(settings.base_url, wait_until="load", timeout=60000)
     return H5Home(h5_page).ready()

@@ -9,6 +9,9 @@
 """
 from __future__ import annotations
 
+from playwright.sync_api import Page
+
+from pages.base import BaseComponent
 from support.ui import settle
 
 
@@ -32,16 +35,15 @@ SCROLLER_JS = """
 """
 
 
-class H5Home:
-    """H5 首页事实读取器"""
+class H5Home(BaseComponent):
+    """H5 首页事实读取器（页面级对象，以 main 为根节点复用组件基类能力）"""
 
-    def __init__(self, page, site: str = "home_h5") -> None:
-        self.page = page
-        self.site = site
+    def __init__(self, page: Page, site: str = "home_h5") -> None:
+        super().__init__(page, cfg={"selector": "main"}, site=site)
 
     # ---------------- 基础 ----------------
     def ready(self) -> "H5Home":
-        self.page.wait_for_selector("main", state="visible", timeout=25000)
+        self.wait_for_root(25000)
         # 首页楼层与首屏文案挂载完成后再做布局稳定判定，替代固定 1.5s。
         try:
             self.page.wait_for_function(

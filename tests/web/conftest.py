@@ -1,26 +1,60 @@
 # -*- coding: utf-8 -*-
-"""tests/web 公共夹具：进入首页并把楼层滚动到可见区"""
+"""tests/web 公共夹具：统一打开页面，避免各文件复制 viewport/goto/wait 流程。"""
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import pytest
+from playwright.sync_api import Page
 
 from config.settings import settings
 from support.ui import settle
 
 
 @pytest.fixture
-def home_page(page):
+def open_web(page: Page):
+    """返回 open_web(path, selector=..., wait=...) -> Page 的页面打开器。
+
+    - 统一 1920×1080；
+    - 默认等 domcontentloaded，不等待所有图片/埋点；
+    - selector 可见后再 settle，业务就绪条件通过 wait 回调补充。
+    """
+
+    def _open(
+        path: str = "",
+        *,
+        selector: str | None = None,
+        wait: Callable[[Page], object] | None = None,
+        timeout: int = 45000,
+    ) -> Page:
+        page.set_viewport_size({"width": 1920, "height": 1080})
+        page.goto(
+            settings.base_url.rstrip("/") + path,
+            wait_until="domcontentloaded",
+            timeout=timeout,
+        )
+        if selector:
+            page.wait_for_selector(selector, state="visible", timeout=25000)
+        if wait:
+            try:
+                wait(page)
+            except Exception:
+                pass
+        settle(page, timeout=3000)
+        return page
+
+    return _open
+
+
+@pytest.fixture
+def home_page(open_web) -> Page:
     """1920×1080 打开首页，等楼层与首屏文案挂载完成；楼层用例自行调用 floor.ready() 滚动"""
-    page.set_viewport_size({"width": 1920, "height": 1080})
-    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
-    page.wait_for_selector(".home-rail", state="visible", timeout=25000)
-    try:
-        page.wait_for_function(
+
+    def _ready(p: Page) -> object:
+        return p.wait_for_function(
             "() => document.querySelectorAll('.home-section').length >= 6"
             " && (document.body.innerText || '').trim().length > 2400",
             timeout=10000,
         )
-    except Exception:
-        pass
-    settle(page, timeout=3000)
-    return page
+
+    return open_web("", selector=".home-rail", wait=_ready)
