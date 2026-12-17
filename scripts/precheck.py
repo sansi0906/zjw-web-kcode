@@ -1,7 +1,10 @@
 ﻿# -*- coding: utf-8 -*-
 """CI/本地预检：YAML schema + pytest collect-only。"""
 from __future__ import annotations
-import argparse, os, subprocess, sys
+import argparse
+import os
+import subprocess
+import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")

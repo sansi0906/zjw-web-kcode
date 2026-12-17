@@ -1,0 +1,59 @@
+# 建筑金融板块（H5，iPhone 12 390×844）— 2026-12-08 实测校准
+name: 建筑金融
+route: /finance
+title: 天津市建筑产业互联网平台
+
+# H5 没有 header 导航条，只有顶部「登录 / 注册」文字入口
+nav: []
+auth: [登录, 注册]
+
+hero:
+  slides:
+    - title: 建筑产业金融服务
+      button: 立即申请金融产品
+    - title: 建筑服务支付担保监控平台
+      button: 立即体验支付担保
+  height: 244
+
+# 指标横条：365×66
+metrics_bar:
+  height: 66
+  items: [[30+, 合作金融机构], [500+, 服务建筑企业], [50亿元, 累计担保规模], [98%, 保函当日出函率]]
+
+products:
+  section: 平台金融服务
+  tabs: [电子保函服务, 融资信贷服务, 供应链金融, 意外伤害保险服务]
+  tab_tall: 30
+  default_tab: 电子保函服务
+  # 设计稿 302×286，390 视口下渲染 314×297；卡片行是横向滚动容器
+  card_width: 314
+  card_height: 297
+  visible_cards: 3
+  # 同一套组件在 H5 上还会渲染一份 0 宽隐藏副本（3 张），必须做可见性过滤
+  hidden_duplicates: 3
+
+abilities:
+  section: 平台服务能力
+  items: [产业数据风控模型, 企业信用评价体系, 支付担保服务, 电子保函中台]
+
+effect:
+  section: 平台服务成效
+  metrics: [[30+, 合作金融机构], [500+, 服务建筑企业], [50亿元, 累计担保规模], [98%, 保函当日出函率]]
+
+partners:
+  section: 生态合作伙伴
+  count: 16
+
+faq:
+  section: 常见问题
+  count: 7
+
+apply_modal:
+  title: 金融产品申请
+  inputs: 6
+  buttons: [取消, 提交申请]
+
+footer:
+  nav: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  must: [天津市建筑产业互联网平台, 400-115-0629, 官方公众号,
+         津ICP备2023000582号-12, 津公网安备12011002025071号]

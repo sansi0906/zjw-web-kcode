@@ -1,0 +1,122 @@
+# 产业政策板块（PC）— 2026-12-08 实测校准
+# 用途：组件层只从这里取事实；用例层只做断言。改版先改这里再跑用例。
+name: 产业政策
+route: /industryNews
+# 注意：浏览器标题是「产业新闻」，页面 H1 才是「产业政策」，二者不一致，断言按此值
+title: 产业新闻
+h1: 产业政策
+
+nav:
+  items: [首页, 供应大厅, 智能建造, 价格信息, 产业金融, 产业政策, 产业协会]
+  active: 产业政策
+  active_color: rgb(22, 83, 255)
+  active_class: is-active
+header_actions: [发布需求, 企业入驻]
+
+# 3 个分类 tab 是 BUTTON（215×56）；激活态=渐变底 + 白字，未激活=#F2F4F9 + 深色字
+# 切 tab 是换数据源（接口 type 参数变化），不是纯前端筛选
+tabs:
+  labels: [行业动态, 政策资讯, 政策解读]
+  width: 215
+  height: 56
+  active_color: rgb(255, 255, 255)
+  default: 行业动态
+  types:
+    行业动态: policy_dynamics
+    政策资讯: policy_information
+    政策解读: policy_interpretation
+  counts:            # 该 tab 的总条数（接口返回）
+    行业动态: 11
+    政策资讯: 7
+    政策解读: 4
+  page1:             # 第 1 页展示条数（limit=8）
+    行业动态: 8
+    政策资讯: 7
+    政策解读: 4
+  page2:             # 第 2 页展示条数（不足 8 条则只有 1 页）
+    行业动态: 3
+
+# 列表：4 列网格 grid-cols-[repeat(4,287px)]，卡片 article 287×378
+list:
+  per_page: 8
+  columns: 4
+  card_width: 287
+  card_height: 378
+  gap_x: 17
+  gap_y: 16
+  # 卡片字段顺序：标题(h2, line-clamp-2) → 摘要 → 日期
+  fields: [标题, 摘要, 日期]
+  date_format: ^\d{4}-\d{2}-\d{2}$
+  title_max_lines: 2
+  summary_max_len: 150
+  # 缩略图：显示 263×132，原图 648~1100 宽，比例约 2:1
+  thumb_display: [263, 132]
+  thumb_natural_min: 600
+  thumb_ratio: 2.0
+  # 整卡覆盖一个绝对定位 button（inset-0 z-10），键盘可达
+  overlay_button: true
+
+# 分页：N 分页组件，item 32×32，「跳转」快速跳页输入框
+pagination:
+  item_size: 32
+  jump_label: 跳转
+  active_class: n-pagination-item--active
+
+# 右侧悬浮客服条：48×72 三个
+floating:
+  labels: [客服, 意向, 电话]
+  x: 1856
+
+# 内容样例（真实新闻，可用于断言「非空且长度合理」）
+samples:
+  政策解读首条: 《市住房城乡建设委关于加强建设项目海绵城市设施竣工验收有关工作的通知》的政策解读
+  行业动态第一页首条真实新闻: 开幕！2025第五届国际工程建设供应链博览会！
+  行业动态第二页首条: 市住房城乡建设委组织召开全市2025年城市体检工作培训视频会
+
+api:
+  list: /api/gw/news/pub/page
+
+# 新闻详情页 /industryNews/detail/<id>（从列表卡新标签打开）
+# 实测：浏览器标题=新闻标题；标题是 26px/500 的 DIV（无 h1/h2）；
+# 面包屑「首页 > 产业新闻 > 当前页面」；正文 11 段 / 1737 字；正文图显示 1070 宽；页高 4689
+detail:
+  url_prefix: /industryNews/detail/
+  breadcrumb: [首页, 产业新闻, 当前页面]
+  title_font_size: 26px
+  paragraphs_min: 8
+  body_chars_min: 500
+  date_sample: "2025-09-23"
+  source_prefix: 来源：
+
+footer:
+  nav: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  must: [天津市建筑产业互联网平台, 400-115-0629,
+         津ICP备2023000582号-12, 津公网安备12011002025071号]
+
+page:
+  height: 1736
+
+known_issues:
+  - id: RSK-POL-01
+    case: [POL-W-029, POL-H-014]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      「行业动态」前 4 条与「政策资讯」前 2 条为测试脏数据（这是标题/这是简介、饿飞飞飞我分为、
+      测试新增、2222222222222/33333333333333、11111/2322321321），占据首屏前 4 位。
+    expect: 演示/测试环境首屏应放真实新闻，脏数据不应进入对外列表
+    actual: 行业动态页 1~4 位、政策资讯页 1~2 位均为无意义占位文本
+    decision: 不判缺陷，登记为数据质量问题（后端/运营需清理）
+  - id: RSK-POL-02
+    case: [POL-W-039, POL-H-020]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      详情页与 H5 文案口径不一致：PC 详情展示发布时间（2025-09-23）与来源，H5 详情只有来源、不显示发布时间；
+      两端标题都用 DIV 渲染（26px / 20.8px），没有 h1，SEO 与无障碍读屏抓不到主标题。
+    expect: 双端详情页都应展示发布时间与来源，标题使用 h1
+    actual: H5 详情无日期；两端标题均为 DIV
+    decision: 不判缺陷，登记为可访问性/口径风险
+

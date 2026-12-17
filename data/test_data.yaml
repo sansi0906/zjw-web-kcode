@@ -1,11 +1,5 @@
 schema_version: 1
-environments:
-  dev:
-    base_url: http://dev.tj.gongrenle.com/
-  staging:
-    base_url: https://staging.tjjzcy.com/
-  prod:
-    base_url: https://www.tjjzcy.com/
+# 环境 URL 唯一来源：config/settings.py 的 ENV_URLS；此处不再重复定义。
 # 登录测试账号不入库：需要登录态时通过环境变量注入（TEST_LOGIN_ACCOUNT / TEST_LOGIN_PASSWORD）
 regions:
 - name: 东丽区

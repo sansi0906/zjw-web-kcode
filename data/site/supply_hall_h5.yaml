@@ -1,0 +1,99 @@
+# 供应大厅（H5）结构事实与基线 —— 2026-12-07 实测（iPhone 12 仿真 390×844）
+#
+# H5 与 PC 的关键差异（写断言前先记住）：
+# 1. 商品卡不是 <article>，是 button（178px 宽，两列网格）；
+# 2. 同一区块渲染两份 DOM：供应分类 20 个按钮（10 可见）、筛选条件 2 个 section；
+# 3. 详情页同页跳转（不开新标签），路由与 PC 一致 /buildEquipmentWoker/detail/；
+# 4. 没有「发布需求」文案，首屏是「发布采购需求 / 求购询价」两个入口；
+# 5. 筛选条件精简：一级分类显示为「分类选择」，展开后才出现 品牌 / 所在省份。
+schema_version: 2
+site_name: 供应大厅（H5）
+
+routes:
+  landing: /supplyHall
+  search: /supplyHall/search
+  search_result: /supplyHall/searchResult
+  detail: /buildEquipmentWoker/detail/
+
+landing:
+  title: 智建优选
+  auth: [登录, 注册]
+  search_placeholder: 请输入您要搜索的内容
+  categories:
+    - 土建
+    - 文施
+    - 电气
+    - 给排水
+    - 装饰装修
+    - 市政
+    - 工程机械
+    - 专业设备
+    - 劳务用工
+    - 工程管理
+  category_section: 供应分类
+  actions: [发布采购需求, 求购询价]
+  # 商品卡：button，宽约 178，高 300+
+  card:
+    min_width: 140
+    max_width: 200
+    min_height: 200
+  floating: [客服, 意向, 电话]
+  floating_width: 33
+
+list:
+  sections: [产品类型与租售状态, 筛选条件, 商品列表]
+  product_types: [建筑建材, 机械设备, 劳务用工]
+  rental_status: [建材出售, 建材出租]
+  cat_placeholder: 分类选择
+  expand_text: 展开更多筛选信息
+  collapse_text: 收起筛选信息
+  brand_label: 品牌
+  province_label: 所在省份
+  brand_min: 1            # H5 品牌以「选择品牌」下拉呈现，数量在展开后可见
+  empty_text: 没有找到相关数据
+  page_size: 30
+
+detail:
+  crumb: [首页, 产品列表, 当前页面]
+  fields:
+    - 产品编号
+    - 产品品牌
+    - 规格型号
+    - 起订量
+    - 净重
+    - 所在地区
+    - 可售卖地
+  actions: [查看联系方式, 在线索取报价]
+  blocks: [详细信息, 店内推荐]
+
+# H5 复用 PC 的缺陷事实（同一后端接口/同一详情组件）
+known_issues:
+  - id: BUG-SUP-03
+    case: [SUP-H-022]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: 详情页「在线索取报价」在 H5 同样弹出「在线客服 / 添加客服微信」，以客服/微信承接报价线索
+    expect: 若产品要求自助报价，应弹出报价表单；若走客服转化，则当前形态可接受
+    actual: 弹层为在线客服微信引导
+    decision: 与 PC 同编号，用例只验证弹层可达并 attach 形态，是否改报价表单待产品确认
+
+  - id: RSK-SUP-01
+    case: [SUP-H-017]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: 「建材出租」全站 0 条数据，H5 同样只有空态
+    expect: 空态文案正确
+    actual: 0 条 + 空态文案正确
+    decision: 只断言空态
+
+  - id: RSK-SUP-03
+    case: [SUP-H-021]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: H5 同一区块渲染两份 DOM：供应分类 20 个按钮（10 可见）、筛选条件 2 个 section
+    expect: 单份渲染
+    actual: 分类 20/可见 10，筛选区 2 个
+    decision: 断言可见数=10，重复渲染记风险

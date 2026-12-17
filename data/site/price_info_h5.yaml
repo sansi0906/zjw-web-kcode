@@ -1,0 +1,15 @@
+# 价格信息板块（H5，iPhone 12 390×844）— 2026-12-08 实测校准
+name: 价格信息
+route: /priceInfo
+title: 天津市建筑产业互联网平台
+
+# 移动端是「请前往电脑端访问」引导页：无表格 / 无 tab / 无分类树 / 无分页 / 无业务页脚
+guide:
+  auth: [登录, 注册]
+  tip: 请前往电脑端访问
+  # 页面同时把 PC 地址明文展示并给一个复制入口
+  url_text: "http://example.test:3200/priceInfo"
+  copy_text: 复制链接
+
+must_not_render: [材料价格查询, 预拌混凝土, 预拌砂浆, 人工单价, 全部材料, 请输入关键词搜索]
+

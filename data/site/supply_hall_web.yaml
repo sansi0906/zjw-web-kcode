@@ -1,0 +1,233 @@
+# 供应大厅（PC）结构事实与基线 —— 2026-12-07 实测
+#
+# 定位：这份 yaml 只放「不会因为运营换数据而失效」的事实：
+# 路由、区块标题、枚举值、字段名、条数下限。商品标题/价格/条数一律不写死，
+# 由 support/contract.py 做契约断言。
+schema_version: 2
+site_name: 供应大厅
+
+routes:
+  landing: /supplyHall
+  search: /supplyHall/search
+  search_result: /supplyHall/searchResult
+  detail: /buildEquipmentWoker/detail/
+
+# 顶部导航（与首页同源，7 个一级入口；成果转化入口已下线）
+nav:
+  - 首页
+  - 供应大厅
+  - 智能建造
+  - 价格信息
+  - 产业金融
+  - 产业政策
+  - 产业协会
+
+header_actions:
+  - text: 发布需求
+    expect: login_modal          # 未登录点击弹登录框
+  - text: 企业入驻
+    expect: /register
+
+search:
+  input_placeholder: 请输入您要搜索的内容
+  # 搜索提交后的路由与必备参数（keyword 为输入内容 URL 编码）
+  result_params: [keyword, status, page]
+  keyword: 方管
+  # 无结果关键词：现网展示空态文案 + 推荐供应信息，推荐区是否合理待产品确认
+  miss_keyword: zzz999不存在的商品
+
+stats:
+  - {label: 商品种类, value: 500+, unit: ''}
+  - {label: 在售商品, value: 10万+, unit: ''}
+  - {label: 求购响应, value: 3分钟, unit: ''}
+  - {label: 供需对接, value: 1万+, unit: ''}
+
+# 五大分区：标题/描述/子类（标题+描述）/查看全部落点
+# 查看全部只断言 productType 与 category1Id 两个参数存在，不锁具体 id（数据重灌会变）
+sections:
+  - key: building_materials
+    title: 建筑材料
+    desc: 覆盖项目主体与装饰全流程的各类建材供应
+    subs:
+      - {title: 土建, desc: 主体结构施工所需的基础建材与结构材料}
+      - {title: 装饰装修, desc: 瓷砖、涂料、石材等装修饰面材料一站式选购}
+    min_items: 4
+    view_all: {productType: building_materials, params: [category1Id]}
+  - key: mep
+    title: 水电暖通
+    desc: 水、电、暖、消防一站式机电材料采购
+    subs:
+      - {title: 给排水, desc: 覆盖管材、管件、阀门、水泵的全套给排水材料}
+      - {title: 电气, desc: 覆盖电线电缆、开关插座、桥架断路器的电气材料专区}
+    min_items: 4
+    view_all: {productType: building_materials, params: [category1Id]}
+  - key: machinery
+    title: 机械设备
+    desc: 融合物联网与智能技术的工地信息化设备与系统
+    subs:
+      - {title: 智能设备, desc: 面向施工场景的智能建造机器人与自动化装备}
+      - {title: 专业设备, desc: 以专业装备提升施工效率与质量的核心设备供应}
+    min_items: 3
+    view_all: {productType: equipment, params: [category1Id]}
+  - key: engineering
+    title: 工程机械
+    desc: 各类大型施工机械设备整机、租赁与维保服务
+    subs:
+      - {title: 起重机械, desc: 专业起重设备提升重物转运效率与施工安全的核心设备供应}
+      - {title: 混凝土机械, desc: 专业混凝土装备提升浇筑施工效率与成型质量的核心设备供应}
+    min_items: 4
+    view_all: {productType: equipment, params: [category1Id]}
+  - key: labor
+    title: 劳务用工
+    desc: 精准匹配建筑产业各专业工种劳务队伍
+    subs:
+      - {title: 人机协同班组, desc: 敏捷对接施工任务的劳务队伍}
+      - {title: 建筑工人, desc: 按工种匹配的建筑劳务人员}
+    min_items: 3
+    view_all: {productType: people, params: [category1Id]}
+
+# 列表页：区块标题 + 枚举（文案→路由参数）
+list:
+  sections: [产品类型, 筛选条件]
+  page_size: 30          # 实测每页 30，断言用 20~30 区间
+  product_types:
+    - {text: 建筑建材, param: building_materials, default: true}
+    - {text: 机械设备, param: equipment}
+    - {text: 劳务用工, param: people}
+  rental_status:
+    - {text: 建材出售, param: sale, default: true}
+    - {text: 建材出租, param: rent}
+  cat1:
+    - 土建
+    - 文施
+    - 电气
+    - 给排水
+    - 装饰装修
+    - 市政
+  cat2:
+    土建: [混凝土, 钢材, 模版, 砂石, 水泥, 木方, 预制板]
+  expand_text: 展开更多筛选信息
+  collapse_text: 收起筛选信息
+  brand_min: 60          # 展开后品牌可选数（实测 70+）
+  clear_all_text: 全部清空
+  empty_text: 没有找到相关数据
+  # 全部清空只清分类，不清产品类型/租售状态（实测行为，用例按此断言并注明口径）
+  clear_scope: [category1Id, category2Id]
+
+detail:
+  crumb: [首页, 产品列表, 当前页面]
+  fields:
+    - 产品编号
+    - 产品品牌
+    - 规格型号
+    - 起订量
+    - 净重
+    - 所在地区
+    - 可售卖地
+  actions:
+    - 查看联系方式
+    - 在线索取报价
+  blocks: [详细信息, 商品详情, 店内推荐]
+  empty_placeholder: "--"   # 空字段统一占位；净重现网未渲染占位，登记 BUG-SUP-02
+
+known_issues:
+  - id: BUG-SUP-01
+    case: [SUP-W-007]
+    kind: 风险备注
+    severity: 一般
+    priority: P2
+    desc: >-
+      供应大厅搜索无结果时展示「- 没有找到相关数据，以下是您可能感兴趣的推荐 -」，
+      并在独立 `section[aria-label='推荐供应信息']` 中展示 10 条推荐商品。
+      空态提示存在，推荐区与搜索结果区是否应同时出现、推荐相关性如何，需产品确认。
+    expect: "无命中时应提示没有找到相关数据；是否展示推荐区、推荐相关性由产品口径决定"
+    actual: "空态文案存在；推荐供应信息区展示 10 条无关商品"
+    decision: 原用例把推荐区 article 计为搜索结果，属用例误判；改为区分推荐区并登记风险，不判研发缺陷
+
+  - id: BUG-SUP-02
+    case: [SUP-W-062]
+    severity: 轻微
+    priority: P3
+    desc: >-
+      详情页「净重」无数据时没有渲染占位：其他空字段统一显示 "--"，
+      净重直接把下一个字段名顶上来（净重 → 所在地区），读起来像字段缺失。
+    expect: "空值字段统一显示占位 --，字段名与值一一对应"
+    actual: "净重 后面直接是 所在地区，值区为空"
+    decision: 用例按一致性断言并 xfail(strict)
+
+  - id: BUG-SUP-03
+    case: [SUP-W-064, SUP-H-022]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      详情页「在线索取报价」点击后弹出的是「在线客服 / 添加客服微信」，
+      以客服/微信承接报价线索，不是结构化报价表单。
+    expect: "若产品要求自助报价，应弹出报价表单（数量/期望价/联系方式）；若走客服转化，则当前形态可接受"
+    actual: "弹层标题「在线客服」，文案「添加客服微信，在线咨询」"
+    decision: 业务转化路径口径，用例只验证弹层可达并 attach 形态，是否改报价表单待产品确认
+
+  - id: RSK-SUP-01
+    case: [SUP-W-038, SUP-H-017]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      「建材出租」全站 0 条在售数据，页面正常展示「- 没有找到相关数据 -」。
+      空态本身没问题，但业务上该状态长期为空，回归时容易被误判成筛选失效。
+    expect: 空态文案正确 + 0 条卡片
+    actual: 0 条 + 空态文案正确
+    decision: 只断言空态，不视为缺陷；数据上线后自动转为正常列表断言
+
+  - id: RSK-SUP-02
+    case: [SUP-W-049]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      品牌筛选里混着测试脏数据：00、鑫1、海螺xcv、鑫裕管件 等，
+      与正式品牌（海螺/海信/河钢/友发）并列展示。
+    expect: 品牌筛选只应出现正式品牌
+    actual: 70+ 个品牌选项中含至少 4 个疑似测试/脏数据
+    decision: 用例只断言品牌数量下限，脏数据登记为风险，建议运营侧清理
+
+  - id: RSK-SUP-04
+    case: [SUP-W-008]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      搜索框空内容直接提交没有被拦截：点击搜索后跳
+      /supplyHall/searchResult?keyword=&status=material_sale&page=1，
+      相当于把「空关键词」当全量查询执行，没有输入校验与提示。
+    expect: 空关键词应留在当前页并提示「请输入搜索内容」，或至少不进入结果页
+    actual: 直接跳到结果页，keyword 参数为空，无任何提示
+    decision: 用例只断言「不白屏 + keyword 为空时结果页可渲染」，空校验登记风险，不阻塞回归
+
+  - id: RSK-SUP-05
+    case: [SUP-W-048]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      选择二级分类「钢材」后 URL（category2Id）与选中态都正确，
+      但第 1 页 30 条商品与筛选前完全一致——实测这批数据本身就全是钢材类，
+      所以集合比对无法作为「筛选生效」的强证据。
+    expect: 选中二级分类后列表应随筛选收窄
+    actual: URL 与激活态正确，第 1 页集合未变化（数据全命中）
+    decision: 用例硬断言 URL+激活态，集合比对结果只作为报告附加信息，不判失败
+
+  - id: RSK-SUP-03
+    case: [SUP-H-021]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      H5 供应大厅同一区块渲染了两份 DOM：供应分类按钮共 20 个（10 个可见、
+      10 个高度为 0），筛选条件 section 也有 2 个。功能上不影响点击，
+      但会造成无障碍元素重复、DOM 体积翻倍，也容易让自动化选中隐藏节点。
+    expect: 同一区块只渲染一份
+    actual: 分类按钮 20 个（可见 10）、筛选条件 section 2 个
+    decision: 用例按可见数断言，重复渲染登记为风险；组件层统一取 :visible 规避
+
+

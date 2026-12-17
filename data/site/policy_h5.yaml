@@ -1,0 +1,94 @@
+# 产业政策板块（H5）— 2026-12-08 实测校准（iPhone 12 390×844）
+name: 产业政策-H5
+route: /industryNews
+title: 产业新闻
+h1: 产业政策
+
+# H5 无 header 导航条，顶部只有登录/注册
+nav: []
+auth: [登录, 注册]
+
+# 3 个 tab 是 BUTTON 112×30（设计稿 108×29）；激活态白字，未激活白底深色字
+tabs:
+  labels: [行业动态, 政策资讯, 政策解读]
+  width: 112
+  height: 30
+  active_color: rgb(255, 255, 255)
+  default: 行业动态
+  types:
+    行业动态: policy_dynamics
+    政策资讯: policy_information
+    政策解读: policy_interpretation
+  counts:
+    行业动态: 11
+    政策资讯: 7
+    政策解读: 4
+  page1:
+    行业动态: 10
+    政策资讯: 7
+    政策解读: 4
+  page2:
+    行业动态: 1
+
+# 列表：单列卡片 article 357×172，纯文本（H5 列表不显示缩略图）
+list:
+  per_page: 10
+  columns: 1
+  card_width: 357
+  card_height: 172
+  row_gap: 12
+  fields: [标题, 摘要, 日期]
+  date_format: ^\d{4}-\d{2}-\d{2}$
+  title_max_lines: 2
+  has_thumb: false
+  role_link: true
+  aria_prefix: 查看新闻：
+
+# 分页同样存在，item 尺寸同 PC 32×32 + 跳转框
+pagination:
+  item_size: 32
+  jump_label: 跳转
+
+floating:
+  labels: [客服, 意向, 电话]
+
+api:
+  list: /api/gw/news/pub/page
+
+# 详情页 /industryNews/detail/<id>：从列表卡**同页**跳转（PC 是新标签，H5 是 replace）
+# H5 正文放在内部滚动容器 w-full h-[calc(100vh-48px)] overflow-y-scroll（h614/scrollHeight5715），
+# body 本身不滚动；H5 详情无发布时间，只有「来源：建筑时报」
+detail:
+  url_prefix: /industryNews/detail/
+  breadcrumb: [首页, 产业新闻, 当前页面]
+  paragraphs_min: 10
+  body_chars_min: 800
+  source_prefix: 来源：
+  has_date: false
+  internal_scroll: true
+
+footer:
+  nav: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  must: [天津市建筑产业互联网平台, 400-115-0629, 官方公众号,
+         津ICP备2023000582号-12, 津公网安备12011002025071号]
+
+page:
+  width: 390
+
+known_issues:
+  - id: RSK-POL-01
+    case: [POL-W-029, POL-H-014]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: 行业动态前 4 条、政策资讯前 2 条为测试占位脏数据
+    expect: 对外列表不应展示占位文本
+    actual: 首屏前几位为「这是标题/这是简介」「2222」等占位内容
+  - id: RSK-POL-02
+    case: [POL-W-039, POL-H-020]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: H5 详情页正文在内部滚动容器，且不展示发布时间（PC 有 2025-09-23）；标题非 h1
+    expect: 双端详情都展示发布时间与来源，标题用 h1
+    actual: H5 详情只有「来源：建筑时报」，无日期；标题为 DIV 20.8px

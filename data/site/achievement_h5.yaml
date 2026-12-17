@@ -1,0 +1,64 @@
+route: /achievementTransformation
+title: 天津市建筑产业互联网平台
+entry: [登录, 注册]
+
+section:
+  heading: 科技创新成果
+  talent_heading: 科技创新人才队伍
+
+tabs:
+  - {name: 课题, width: 195, height: 29}
+  - {name: 成果, width: 195, height: 29}
+tab_active_color: rgb(22, 83, 255)
+
+topics:
+  count: 7
+  item_width: 160
+  item_height: 92
+  per_row: 2
+  first_title: 复杂环境下适应性深基坑智能建造技术的研发与应用
+
+achievements:
+  count: 12
+  item_width: 160
+  item_height: 92
+  per_row: 2
+  first_title: 全断面掘进机极端环境修建隧道关键技术与应用
+  award_keyword: 天津市科技进步
+
+talent:
+  count: 6
+  card_width: 250
+  card_height: 229
+  entries:
+    - {org: 天津城建大学, project: 装配式建筑智能BIM设计与优化}
+    - {org: 天津大学, project: 建筑智能数字化设计}
+    - {org: 天津城建大学, project: 智能施工平台}
+    - {org: 国土学院, project: 建筑信息建模（BIM）}
+    - {org: 天津大学, project: 3d打印}
+    - {org: 河北工业大学, project: 混凝土3d打印装备}
+  arrows: 5
+  arrow_size: 25
+
+floating:
+  labels: [客服, 意向, 电话]
+
+footer:
+  nav: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  must: [天津市建筑产业互联网平台, 400-115-0629, 官方公众号,
+         津ICP备2023000582号-12, 津公网安备12011002025071号,
+         2025© 工人乐（天津）科技集团股份有限公司]
+
+more:
+  scroll_container: true
+  min_content_height: 1500   # 实测容器 2025 / 视口 614
+
+known_issues:
+  - id: RSK-ACH-01
+    case: [ACH-H-011]
+    kind: 风险备注
+    severity: 一般
+    priority: P2
+    desc: H5 课题/成果条目与人才卡均不可点，无详情或对接入口
+    expect: 应可进入成果详情或发起对接
+    actual: 仅展示，无按钮/链接

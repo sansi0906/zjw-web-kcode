@@ -1,0 +1,30 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+exclude = [
+    ".git",
+    ".venv",
+    "venv",
+    "reports",
+    "logs",
+    "归档",
+    "__pycache__",
+    "docs/test_cases",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E501",  # 长行由 formatter/评审处理，先不阻断历史代码
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["F841"]  # 测试里保留上下文变量，避免为 lint 改写断言
+
+[tool.pyright]
+include = ["config", "support", "pages", "tests/unit"]
+exclude = ["**/__pycache__", "reports", "归档"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+reportMissingImports = "warning"
+reportMissingTypeStubs = false

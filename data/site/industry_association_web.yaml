@@ -1,0 +1,106 @@
+# 产业协会板块（PC）— 2026-12-08 实测校准
+# 用途：组件层只从这里取事实；用例层只做断言。改版先改这里再跑用例。
+name: 产业协会
+route: /industryAssociation
+more_route: /industryAssociation/moreData
+title: 天津市建筑产业互联网平台
+# 页面没有 h1/h2，主标题是 DIV，断言只按正文文案
+h1: ""
+
+nav:
+  items: [首页, 供应大厅, 智能建造, 价格信息, 产业金融, 产业政策, 产业协会]
+  active: 产业协会
+  active_color: rgb(22, 83, 255)
+
+# 顶部「协会入驻」入口：渐变实心按钮 242×56（H5 104×32），真实点击弹出协会入驻表单
+entry:
+  label: 协会入驻
+  width: 242
+  height: 56
+  target_hint: /register
+
+# 推荐协会：左侧 section-left 544 宽，协会名 + 长简介
+featured:
+  section_width: 544
+  name: 泥嚎哇
+  intro_prefix: 泥嚎哇混凝土协会是专注于混凝土行业领域
+  intro_min_len: 120
+
+# 协会动态（3 条，611×149，行间距 150）；「查看全部」→ /industryAssociation/moreData
+news:
+  count: 3
+  card_width: 611
+  card_height: 149
+  title_prefix: 【津造未来】
+  sample_title: 【津造未来】天津市智能建造示范企业经验推广——天津住宅建设发展集团有限公司
+  sample_date: "2025-09-23"
+  view_all: 查看全部
+  view_all_width: 114
+
+# 协会列表：10 张 .n-card（586×440），每张 80×80 logo + 协会名 + 简介，卡片不可点（无详情页入口）
+associations:
+  count: 10
+  card_width: 586
+  card_height: 440
+  logo_display: 80
+  logo_natural: 160
+  names:
+    - 天津市建筑业协会
+    - 天津市钢结构幕墙和门窗协会
+    - 天津市勘察设计协会
+    - 天津市环境装饰协会
+    - 天津市建材业协会
+    - 天津市建设工程造价和招投标管理协会
+    - 天津市建设监理协会
+    - 天津市房地产估价师协会
+    - 天津市混凝土行业协会
+    - 天津市钢结构协会
+  desc_min_len: 60
+
+# 协会动态列表页一起看（PC）
+more:
+  breadcrumb: [首页, 产业协会, 当前页面]
+  heading: 协会动态
+  per_page: 4
+  pages: 3
+  card_width: 1200
+  search_placeholder: 请输入关键字
+  date_with_time: true
+  page2_first: 【津造未来】天津市智能建造示范企业经验推广——中冶天工集团有限公司
+  # 搜索无结果时列表直接空白，无任何空态提示（BUG-ASN-02）
+  empty_text_expected: [暂无数据, 暂无, 无数据]
+
+floating:
+  labels: [客服, 意向, 电话]
+
+footer:
+  nav: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  must: [天津市建筑产业互联网平台, 400-115-0629,
+         津ICP备2023000582号-12, 津公网安备12011002025071号]
+
+page:
+  height: 4169
+
+known_issues:
+  - id: BUG-ASN-02
+    case: [ASN-W-029, ASN-H-014]
+    kind: 缺陷
+    severity: 一般
+    priority: P2
+    desc: >-
+      协会动态列表页（/industryAssociation/moreData）按关键字搜索无匹配结果时，
+      列表区完全空白，没有「暂无数据/无匹配结果」提示，用户无法区分「无结果」与「加载失败」。
+    expect: 无结果时展示空态文案（如「暂无数据」），并保留搜索框与分页区
+    actual: 列表 0 条且无任何提示文案（body 文本里检索不到 暂无/无数据）
+    decision: 判缺陷，需补空态组件
+  - id: RSK-ASN-01
+    case: [ASN-W-016, ASN-H-008]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      10 张协会卡片（.n-card）既没有 cursor:pointer，也没有 button/a 子节点，点击无跳转，
+      协会主页/详情页入口缺失；H5 搜索框 placeholder 为「请输入您要搜索的内容」，PC 为「请输入关键字」，口径不一致。
+    expect: 协会卡应可进入协会主页（或明确标注不可点）；双端搜索框文案统一
+    actual: 卡片纯展示不可点；placeholder 双端不同
+    decision: 不判缺陷，登记为产品口径风险

@@ -1,0 +1,96 @@
+# -*- coding: utf-8 -*-
+"""页面对象与组件对象的公共基类。
+
+设计边界：
+- `BasePage` 管“页面级”能力：open、等待加载、整页截图、页面非空校验；
+- `BaseComponent` 管“组件级”能力：root、box、等待根节点可见、组件截图；
+- 两者只共享 page/cfg/site 与截图，不做多层继承，避免把组件当页面。
+
+站点配置仍以 `support.registry` 为唯一来源；基类不读 YAML，也不写业务断言。
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any, Literal, cast
+from urllib.parse import urljoin
+
+from playwright.sync_api import Locator, Page
+
+from config.settings import settings
+from support.ui import settle
+
+
+class PageContext:
+    """页面/组件共享的上下文：page + 站点配置 + 截图。"""
+
+    def __init__(self, page: Page, cfg: dict[str, Any] | None = None, site: str = "") -> None:
+        self.page = page
+        self.cfg: dict[str, Any] = cfg or {}
+        self.site = site
+
+    def screenshot(self, name: str, *, full_page: bool = False) -> str:
+        """保存截图到 reports/screenshots，返回绝对路径。"""
+        safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name)
+        path = Path("reports") / "screenshots" / f"{safe}_{int(time.time() * 1000)}.png"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.page.screenshot(path=str(path), full_page=full_page)
+        return str(path.resolve())
+
+
+class BasePage(PageContext):
+    """页面级基类：只做页面生命周期，不承载具体业务定位。"""
+
+    route: str = ""
+
+    def open(
+        self,
+        path: str | None = None,
+        *,
+        wait_until: Literal["commit", "domcontentloaded", "load", "networkidle"] = "domcontentloaded",
+        timeout: int = 30000,
+    ) -> "BasePage":
+        route = path or self.route or "/"
+        url = route if route.startswith(("http://", "https://")) else urljoin(
+            settings.base_url, route.lstrip("/")
+        )
+        self.page.goto(url, wait_until=wait_until, timeout=timeout)
+        self.wait_for_load(timeout=timeout)
+        return self
+
+    def wait_for_load(self, timeout: int = 30000) -> "BasePage":
+        try:
+            self.page.wait_for_load_state("domcontentloaded", timeout=timeout)
+        except Exception:
+            pass
+        settle(self.page, timeout=min(timeout, 5000))
+        return self
+
+    def assert_loaded(self) -> "BasePage":
+        text = self.page.locator("body").inner_text(timeout=10000).strip()
+        assert text, "页面已打开但正文为空（疑似白屏）"
+        return self
+
+
+class BaseComponent(PageContext):
+    """组件级基类：组件没有独立 URL，open() 不属于这一层。"""
+
+    @property
+    def root(self) -> Locator:
+        selector = self.cfg.get("selector")
+        assert selector, f"{type(self).__name__} 缺少 cfg['selector']，无法定位根节点"
+        return self.page.locator(str(selector)).first
+
+    def wait_for_root(self, timeout: int = 10000) -> "BaseComponent":
+        self.root.wait_for(state="visible", timeout=timeout)
+        return self
+
+    def box(self) -> dict[str, float]:
+        raw = self.root.bounding_box()
+        return {k: round(float(v)) for k, v in cast(dict[str, float], raw or {}).items()}
+
+    def assert_loaded(self) -> "BaseComponent":
+        assert self.root.count() > 0 and self.root.is_visible(), (
+            f"{type(self).__name__} 根节点不可见"
+        )
+        return self

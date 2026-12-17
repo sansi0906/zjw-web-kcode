@@ -1,0 +1,610 @@
+# 首页 Web 端站点结构注册表
+# 用途：用例只读本文件，不硬编码文案/路由/顺序。改版时优先只改这里。
+# 数据来源：<test-host> 2026-12-07 实测
+schema_version: 3
+site_name: 天津市建筑产业互联网平台
+base_path: /
+
+# ==================== 顶部导航 ====================
+header:
+  selector: "header.pc-navbar"        # 注意：页面共有 10 个 header，必须带 class 限定
+  sticky_wrapper: "div.header-title"  # 吸顶由父级 fixed 实现，header 自身是 static
+  height: 80
+  logo:
+    selector: "img[src*='logoAndTitle']"
+    natural_size: [303, 48]
+    alt_text: 天津市建筑产业互联网平台
+  nav:
+    - {key: home, text: 首页, href: /}
+    - {key: supply_hall, text: 供应大厅, href: /supplyHall}
+    - {key: intelligent_construction, text: 智能建造, href: /intelligentConstruction}
+    - {key: price_info, text: 价格信息, href: /priceInfo}
+    - {key: finance, text: 产业金融, href: /finance}
+    - {key: industry_policy, text: 产业政策, href: /industryNews}
+    - {key: industry_association, text: 产业协会, href: /industryAssociation}
+  actions:
+    publish: {text: 发布需求, selector: ".pc-navbar-publish"}
+    enterprise: {text: 企业入驻, selector: ".pc-navbar-enterprise"}
+  active_class: is-active
+  colors:
+    item: "rgb(23, 26, 29)"
+    active: "rgb(22, 83, 255)"
+    hover: "rgb(22, 83, 255)"
+
+# ==================== 楼层导航（右侧悬浮） ====================
+floor_nav:
+  selector: "nav.floor-nav"
+  breakpoint_px: 1760
+  box: {width: 112, height: 326}
+  items: [供需对接, 智能建造, 公共信息, 建筑金融, 产业政策, TOP]
+  active_class: is-active
+  viewports_shown: [[1760, 1080], [1920, 1080], [2560, 1440]]
+  viewports_hidden: [[1759, 1080], [1440, 900], [1366, 768], [1280, 720]]
+
+# ==================== 首页版块（顺序即页面顺序，锚点供楼层导航使用） ====================
+layout:
+  content_selector: ".home-rail"
+  content_width: 1440
+  no_hscroll_from_px: 1440
+  min_supported_px: 1280
+
+sections:
+  - key: hero
+    title: 智建生态 链通未来
+    floor_nav_item: 供需对接
+    kind: hero
+  - key: supply_demand
+    title: 产业链供需对接
+    subtitle: 建筑建材 · 机械设备 · 劳务用工
+    floor_nav_item: 供需对接
+    kind: cards
+    categories: [建筑建材, 机械设备, 劳务用工]
+  - key: intelligent_construction
+    title: 智能建造
+    subtitle: AI数字工具集 · 示范企业 · 优质项目
+    floor_nav_item: 智能建造
+    kind: cards
+    cards: [AI数字工具集, 津筑云商示范企业, 优质项目推荐, 标准与新技术]
+  - key: public_info
+    title: 公共信息服务
+    floor_nav_item: 公共信息
+    kind: tabs
+    tabs: [企业信息查询, 造价信息, 产业协会, 招投标信息]
+  - key: construction_finance
+    title: 建筑金融服务
+    floor_nav_item: 建筑金融
+    kind: cards
+    cards: [支付担保, 履约担保, 农民工工资支付保函, 项目融资, 票据融资, 订单融资, 意外伤害保险, 雇主责任险]
+  - key: industry_policy
+    title: 产业政策
+    floor_nav_item: 产业政策
+    kind: tabs
+    tabs: [行业动态, 政策资讯, 政策解读, 会展活动]
+  - key: friends_link
+    title: 友情链接
+    kind: logos
+    # 实测：不是楼层锚点组，而是合作伙伴 logo 墙（10 个）。用例 WEB-156~161 已按此口径改写
+    logos: 10
+
+# ==================== 路由（改版只改这里） ====================
+routes:
+  home: /
+  supply_hall: /supplyHall
+  intelligent_construction: /intelligentConstruction
+  price_info: /priceInfo
+  finance: /finance
+  industry_policy: /industryNews
+  industry_association: /industryAssociation
+  achievement: /achievementTransformation
+  tender_list: /invitationPitch
+  register: /register
+  policy_dynamics: /industryNews?tab=policy_dynamics
+  policy_information: /industryNews?tab=policy_information
+
+# ==================== 页脚（实测 2026-12-07） ====================
+# 结构：footer.bg-[#414C5D]（高 432，内容宽 1200）
+#   左列：平台名 24px + 「联系电话：」+ 400-115-0629 + 公众号二维码 160×160
+#   中列：5 组导航，每组标题 div + 若干 span.cursor-pointer（注意：不是 <a>，无 href）
+#   底栏：版权 + ICP + 公安备案（均为 div.cursor-pointer，点击由 JS window.open）
+# 所有导航项点击都是「同页路由跳转」，不开新标签——断言必须读 page.url，不能等 expect_page。
+footer:
+  selector: "footer"
+  platform_name: 天津市建筑产业互联网平台
+  phone: 400-115-0629
+  qr_src: logo_qrcode
+  height: 432
+  content_width: 1200
+  copyright: "2025© 工人乐（天津）科技集团股份有限公司"
+  icp: 津ICP备2023000582号-12
+  icp_url: https://beian.miit.gov.cn/
+  police: 津公网安备12011002025071号
+  groups:
+    - title: 供应大厅
+      items:
+        - {text: 建筑建材, url: "/supplyHall/search?productType=building_materials&rentalStatus=sale"}
+        - {text: 机械设备, url: "/supplyHall/search?productType=equipment&rentalStatus=sale"}
+        - {text: 劳务用工, url: "/supplyHall/search?productType=people&rentalStatus=sale"}
+        - {text: 产业需求, url: /demandPage}
+    - title: 建筑金融
+      items:
+        - {text: 支付担保, url: /paymentGuarantee}
+        - {text: 履约担保, url: /finance/detail/performance}
+    - title: 产业政策
+      items:
+        - {text: 行业动态, url: "/industryNews?tab=policy_dynamics"}
+        - {text: 政策资讯, url: "/industryNews?tab=policy_information"}
+        - {text: 政策解读, url: "/industryNews?tab=policy_interpretation"}
+    - title: 智能建造
+      items:
+        - {text: 示范企业, url: /intelligentConstruction, expected: /merchant}
+        - {text: 津筑云商, url: /merchant}
+        - {text: 新技术新产品, url: /intelligentConstruction, expected: /intelligentConstruction/technologyProductMoreData}
+    - title: 入驻平台
+      items:
+        - {text: 协会入驻, url: /industryAssociation}
+        - {text: 企业入驻, url: /register}
+
+# ==================== 平台数据指标（智建生态 链通未来） ====================
+# 实测：.platform-section 本身就是 .home-rail，位于 hero 之后第一个版块
+#   6 张 article.metric-card 同行，首卡 is-active 宽 420，其余 5 张 190，间距 14，总宽 1440
+#   每卡 2 张图：metric-N.webp（compact）+ metric-N-active.webp（expanded）
+#   手风琴交互：悬停某卡 → 该卡 420 且加 is-active，原活跃卡回到 190
+#   数值无滚动动效（进入视口前后均为终值）
+platform:
+  selector: ".platform-section"
+  heading: {title: 智建生态 链通未来, subtitle: 打通建筑产业链 助力行业新发展}
+  metrics:
+    - {name: 平台入驻企业, value: "2,860", unit: 家}
+    - {name: 在架商品SKU, value: "12,400", unit: 个}
+    - {name: 入库劳务人员, value: "38,600", unit: 人}
+    - {name: 累计成交订单, value: "56,200", unit: 单}
+    - {name: 平台AI工具, value: "128", unit: 个}
+    - {name: 生态合作伙伴, value: "200", unit: "+"}
+  card: {active_width: 420, compact_width: 190, height: 210, gap: 14, count: 6}
+  active_class: is-active
+  fonts:
+    number_family_keyword: TCloudNumberVF
+    number_weight: "700"
+
+# ==================== 友情链接（合作伙伴 logo 墙） ====================
+partner:
+  selector: ".partner-section"
+  heading: {title: 友情链接, subtitle: 汇聚产业生态伙伴，共建开放、协同、可信的建筑产业互联网}
+  grid: {width: 1440, height: 220}
+  count: 10
+  logo_size: [288, 110]
+  logos:
+    - 天津市住房和城乡建设委员会
+    - 天津市建筑设计研究院有限公司
+    - 天津建工集团
+    - 民航机场建设集团
+    - 中国电建
+    - 中国建筑第三工程局有限公司
+    - 中铁十四局集团有限公司
+    - 天津水泥设计院有限公司
+    - 天津住宅集团
+    - 天津大学建筑工程学院
+
+# ==================== 悬浮快捷服务（右侧） ====================
+# 实测：div.fixed bottom-[140px] right-[16px] w-[66px] > .pc-floating-actions
+#       > .pc-floating-rail[aria-label=快捷服务] > 3 个 button.pc-floating-button（48×72，竖向 gap 0）
+#   客服 → Naive n-dialog「在线客服 / 添加客服微信，在线咨询」
+#   意向 → Naive n-dialog 意向表单（企业名称/行业类型/专业方向/联系人/联系电话/验证码）
+#   电话 → 就地展开 .pc-floating-panel.pc-phone-panel「咨询电话 / 400-115-0629」，不是弹窗
+floating:
+  selector: ".pc-floating-actions"
+  rail: ".pc-floating-rail"
+  right_gap: 16
+  bottom_gap: 140
+  rail_width: 66
+  buttons:
+    - {label: 在线客服, text: 客服, icon: /pc/base/floating-customer.png, action: dialog, title: 在线客服}
+    - {label: 意向填报, text: 意向, icon: /pc/base/floating-intention.png, action: dialog, title: 提交意向信息}
+    - {label: null, text: 电话, icon: /pc/base/floating-phone.png, action: panel, panel_class: pc-phone-panel}
+  phone: 400-115-0629
+
+# ==================== 响应式 / 断点（实测） ====================
+# 390×844 + 桌面 UA：仍渲染 PC 布局，scrollWidth 1200 → H5 由 UA 判定，不是纯宽度响应式
+responsive:
+  pc_ua_width: 390
+  pc_ua_scroll_width: 1200
+  note: 移动端判定依赖 UA，只改视口宽度不生效
+
+# ==================== 全部服务（Banner 左侧常驻面板） ====================
+# 实测要点：
+#   1) 页面没有「全部服务」文本节点，唯一可靠标识是 nav[aria-label="全部服务"]；
+#   2) 面板常驻显示（非悬停展开），5 行 × 90px = 450，面板高 456；
+#   3) 行内是 button.service-title（含 service-icon + 文案 + service-chevron），
+#      副标题是 p.service-description 内若干 button.service-child-link 用「 · 」拼接；
+#   4) 悬停该行 → 行加 class is-active，并出现 div.service-flyout（x=面板右边+8，y=行顶）；
+#   5) 移出 → 浮层与 is-active 同时消失。
+all_services:
+  selector: "nav.service-nav[aria-label='全部服务']"
+  row: "article.service-row"
+  title_btn: "button.service-title"
+  icon: "img.service-icon"
+  chevron: "img.service-chevron"
+  description: "p.service-description"
+  child_link: "button.service-child-link"
+  flyout: "div.service-flyout"
+  separator: " · "
+  active_class: is-active
+  box: {width: 220, height: 456, row_height: 90}
+  gap_to_banner: 14          # 面板右边 460 → Banner 左边 474
+  items:
+    - key: supply_demand
+      title: 产业链供需对接
+      subtitle: [建筑建材, 机械设备, 劳务用工]
+      flyout: [建筑建材, 机械设备, 劳务用工]
+      enter_text: 进入产业链供需对接↗
+      target: /supplyHall
+    - key: intelligent_construction
+      title: 智能建造
+      subtitle: [AI数字工具集, 示范企业, 优质项目]
+      flyout: [AI数字工具集, 示范企业, 优质项目]
+      enter_text: 进入智能建造↗
+      target: /intelligentConstruction
+    - key: public_info
+      title: 公共信息服务
+      subtitle: [企业信息查询, 造价信息, 产业协会]
+      flyout: [企业信息查询, 造价信息, 产业协会]
+      enter_text: null          # 该行无「进入…」入口
+      target: null              # 按需求本期无目标页
+    - key: finance
+      title: 建筑金融服务
+      subtitle: [支付担保, 供应链金融, 意外伤害保险]
+      flyout: [支付担保, 供应链金融, 意外伤害保险]
+      enter_text: 进入建筑金融服务↗
+      target: /finance
+    - key: industry_policy
+      title: 产业政策
+      subtitle: [政策资讯, 行业动态, 政策解读, 会展活动]
+      flyout: [政策资讯, 行业动态, 政策解读, 会展活动]
+      enter_text: 进入产业政策↗
+      target: /industryNews
+
+# ==================== Banner 轮播（hero-center 主区） ====================
+# 实测要点：
+#   1) 是 Naive UI 轮播（n-carousel），DOM 里 4 个 .banner-slide 是 2 张图循环渲染出来的副本；
+#   2) slide 内只有 <img>，没有任何标题/副标题文本节点，文案烧在图片里；
+#   3) 图片 1944×912（≈2.132:1），容器 972×456 同比例 + object-fit:cover，无裁切无变形；
+#   4) 指示器 2 个 8×8 圆点，选中=纯白、未选中=白 50% 透明度，无 class 区分，只能比颜色；
+#   5) 自动轮播实测间隔 5.04s，悬停暂停、移出恢复。
+banner:
+  selector: ".banner-area"
+  carousel: ".n-carousel"
+  slide: ".banner-slide"
+  current_slide: ".n-carousel__slide--current"
+  dots: ".banner-dots button"
+  box: {width: 972, height: 456}
+  image:
+    natural_ratio: 2.132
+    object_fit: cover
+    border_radius: 0px
+  slide_count: 2
+  autoplay_ms: 5000
+  autoplay_tolerance_ms: 600
+  pause_on_hover: true
+  dot_colors:
+    active: "rgb(255, 255, 255)"
+    inactive: "rgba(255, 255, 255, 0.5)"
+  has_text: false            # 无标题/副标题文本节点（BUG-BAN-01）
+
+# ==================== 快捷入口条（叠在 Banner 底部） ====================
+quick_actions:
+  selector: ".quick-actions"
+  item: "button"
+  box: {width: 972, height: 100}
+  background: "rgba(255, 255, 255, 0.7)"
+  divider: {width: 1px, color: "rgb(229, 230, 235)"}
+  items:
+    - {text: 快速发布需求, caption: 发布采购需求信息, action: login_modal}
+    - {text: 发布供给商品, caption: 建材设备一键上架, action: login_modal}
+    - {text: 求购询价, caption: 快速匹配供应商, action: inquiry_modal}
+    - {text: 智能建造申报, caption: 示范企业场景入口, action: none}
+
+# ==================== 求购询价弹窗 ====================
+inquiry_modal:
+  selector: ".n-modal.home-inquiry-modal"
+  title: 立即发布采购需求
+  submit: "button.primary-button"
+  submit_text: 求购询价
+  close: "button.panel-close"
+  fields:
+    - 采购商品名称（必填）
+    - 姓名（必填）
+    - 电话（必填）
+    - 公司名称/个体户名称（必填）
+  box: {width: 360, height: 350}
+
+# ==================== 右侧栏（登录卡 + 资讯） ====================
+sidebar:
+  selector: ".hero-sidebar"
+  box: {width: 220, height: 456}
+  user_card:
+    selector: ".user-card"
+    avatar: "img.user-avatar"
+    avatar_default_keyword: default-avatar
+    name: 欢迎来到天津建筑产业平台
+    caption: 登录后发布供需信息
+    login_btn: 立即登录
+  news:
+    selector: ".hero-news"
+    tabs: ".news-tabs > button"
+    tab_texts: [行业动态, 政策资讯, 政策解读]
+    active_color: "rgb(22, 83, 255)"
+    list: ".compact-news-list"
+    item: ".compact-news-list > button"
+    more: "a.compact-more"
+    more_text: 更多政策 ›
+    more_href: "/industryNews?tab=policy_dynamics"
+    item_href_pattern: "/industryNews/detail/{id}"
+
+# ==================== 登录（未登录态为首页弹窗登录） ====================
+# 实测：验证码固定 000000，不必点「发送验证码」；必须勾选「我已阅读并同意」，
+#       不勾选时点登录无任何提示、弹窗原地不动。
+login:
+  trigger: ".user-card-actions button"
+  inputs:
+    account: 请输入账号
+    code: 请输入验证码
+  consent: 我已阅读并同意
+  submit: 登录
+  send_code_btn: 发送验证码
+  account: "13800000000"
+  code: "000000"
+  logged_in:
+    avatar_keyword: platform-avatar      # 登录后头像为平台默认图 svg，非企业 logo
+    actions: [退出登录, 进入后台]
+    backend_prefix: /zjw-manager-web/
+    publish_demand_path: "#/requirementRelease/requirementReleaseList/index"
+    publish_goods_path: "#/home/index"   # 注意：落到后台首页，不是商品发布页
+
+# ==================== 五大楼层（同构 Section 的差异化配置） ====================
+# 每个楼层都对应一个 .home-section + 专属 class；通用部分（标题/副标题/卡片几何）
+# 由 pages/components/floor.py 统一读取，差异部分（标签、统计、列表）写在这里。
+# 跳转目标均为 2026-12-07 实测（点击后新标签页打开的真实 URL）。
+floors:
+  # ---------- 产业链供需对接 ----------
+  supply:
+    selector: ".supply-section"
+    module: 产业链供需对接
+    heading:
+      title: 产业链供需对接
+      subtitle: 面向建筑行业提供优质供给、全程撮合、阳光交易的产业供需对接服务
+    promo:
+      title: 让供需两端在平台上高效相遇
+      desc: 建材、机械、劳务、需求四大品类统一入口，资质核验、价格透明、履约可溯
+    all_link: {text: 查看全部 ↗, href: /supplyHall}
+    groups:
+      - title: 建筑建材
+        desc: 钢材、水泥、商砼、砂石、管材等全品类在线交易
+        card_url: "/supplyHall/search?productType=building_materials&rentalStatus=sale"
+        tags:
+          - {text: 建筑钢材, url: "/supplyHall/search?productType=building_materials&rentalStatus=sale&category1Id=1000001&category2Id=2000001"}
+          - {text: 水泥混凝土, url: "/supplyHall/search?productType=building_materials&rentalStatus=sale&category1Id=1000001&category2Id=2000003"}
+          - {text: 装饰装修材料, url: "/supplyHall/search?productType=building_materials&rentalStatus=sale&category1Id=1000005"}
+      - title: 机械设备
+        desc: 塔吊、升降机、挖掘机等设备出售与租赁
+        card_url: "/supplyHall/search?productType=equipment&rentalStatus=sale"
+        tags:
+          - {text: 塔式起重机, url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=1000007&category2Id=2000038"}
+          - {text: 智能设备, url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=2406600782372388864"}
+          - {text: 土方机械, url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=1000007&category2Id=2000035"}
+      - title: 劳务用工
+        desc: 八大员、特种作业人员在线求职与用工对接
+        card_url: "/supplyHall/search?productType=people&rentalStatus=sale"
+        tags:
+          - {text: 劳务用工, url: "/supplyHall/search?productType=people&rentalStatus=sale&category1Id=1865280388493422592"}
+          - {text: 工程管理, url: "/supplyHall/search?productType=people&rentalStatus=sale&category1Id=2333454478537261056"}
+          - {text: 人机协同班组, url: "/supplyHall/search?productType=people&rentalStatus=sale&category1Id=2505359044276060160"}
+      - title: 产业需求
+        desc: 项目采购需求发布，平台定向推送认证供应商
+        card_url: /demandPage
+        tags:
+          - {text: 建筑建材需求, url: "/demandPage?type=building_materials"}
+          - {text: 机械设备需求, url: "/demandPage?type=equipment"}
+          - {text: 劳务用工需求, url: "/demandPage?type=people"}
+    stats:
+      - {label: 商品SKU总数, value: "12,400", unit: 个}
+      - {label: 累计成交订单, value: "56,200", unit: 单}
+      - {label: 平台供应商, value: "3,019", unit: 家}
+      - {label: 完成采购需求, value: "2,516", unit: 条}
+    featured:
+      title: 精选品类
+      items:
+        - {name: 土建, desc: 主体结构施工所需的基础建材与结构材料, count: "3,280", url: "/supplyHall/search?productType=building_materials&rentalStatus=sale&category1Id=1000001"}
+        - {name: 装饰装修, desc: 瓷砖、涂料、石材等装修装饰材料一站式选购, count: "7,336", url: "/supplyHall/search?productType=building_materials&rentalStatus=sale&category1Id=1000005"}
+        - {name: 智能设备, desc: 面向施工场景的智能建造机器人与自动化装备, count: "1,286", url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=2406600782372388864"}
+        - {name: 专业设备, desc: 以专业装备提升施工效率与质量的核心设备供应, count: "2,530", url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=1000008"}
+        - {name: 起重机械, desc: 专业起重设备提升重物转运效率与施工安全, count: "860", url: "/supplyHall/search?productType=equipment&rentalStatus=sale&category1Id=1000007&category2Id=2000038"}
+
+  # ---------- 智能建造 ----------
+  smart:
+    selector: ".smart-section"
+    module: 智能建造
+    heading:
+      title: 智能建造
+      subtitle: 智能审图、方案生成、造价测算、质量巡检等12类场景按需订阅
+    enter: {text: 进入智能建造 ↗, href: /intelligentConstruction}
+    promo:
+      title: 把AI装进每一个施工现场
+    stats:
+      - {value: "1286", label: 在库优质项目}
+      - {value: "3420", label: 累计应用场景}
+      - {value: "128", label: 平台AI智能体}
+      - {value: "2960", label: 服务工程项目}
+    cards:
+      - key: ai_tools
+        title: AI数字工具集
+        desc: 为工程建设项目提供从项目准备到数字交付的全流程数字化服务，按需订阅，即开即用
+        card_url: null
+        items:
+          - {text: 建筑学长AI, url: null}
+          - {text: EVAI建筑大师, url: null}
+          - {text: TransBIM, url: null}
+      - key: merchants
+        title: 津筑云商示范企业
+        desc: 平台优质企业，精准商务对接
+        card_url: /merchant
+        items:
+          - {text: 中铁十八局集团, url: /merchant/detail/2403771235813801984}
+          - {text: 中建科技集团, url: /merchant/detail/2401763582409424896}
+          - {text: 中建西部建设, url: /merchant/detail/2404679641697337344}
+      - key: key_projects
+        title: 优质项目推荐
+        desc: 从天津市重点项目中筛选优质标的定向推送
+        card_url: /keyProject
+        items:
+          - {text: 房建项目, url: "/keyProject?type=housing_construction"}
+          - {text: 市政项目, url: "/keyProject?type=municipal"}
+          - {text: 其他项目, url: "/keyProject?type=other"}
+      - key: standards
+        title: 标准与新技术
+        desc: 智能建造标准规范、新技术新产品首发通道
+        card_url: /intelligentConstruction/technologyProductMoreData
+        items:
+          - {text: 智能建造标准, url: "/intelligentConstruction#construction-standards"}
+          - {text: 新技术新产品, url: /intelligentConstruction/technologyProductMoreData}
+          - {text: 场景申报入口, url: "/intelligentConstruction#construction-declaration"}
+
+  # ---------- 公共信息服务 ----------
+  public:
+    selector: ".public-section"
+    module: 公共信息服务
+    heading:
+      title: 公共信息服务
+      subtitle: 连接政府、企业与公众，提供便捷、透明、高效的住建公共服务
+    cards:
+      - {title: 企业信息查询, desc: 资质等级 · 信用记录 · 项目业绩 · 人员证书, href: /merchant}
+      - {title: 造价信息, desc: 材料指导价 · 造价指标 · 定额计价, href: /priceInfo}
+      - {title: 产业协会, desc: 产业链细分协会，一站式协会数字化协同服务, href: /industryAssociation}
+      - {title: 政策法规, desc: 产业政策 · 办事指南 · 通知公告, href: "/industryNews?tab=policy_information"}
+    tender:
+      title: 投标信息推荐
+      desc: 结合企业资质与经营画像智能匹配
+      more: {text: 更多 ›, href: "/invitationPitch?type=10&page=1"}
+      detail_prefix: /invitationPitch/detail/10/
+      count: 5
+      date_format: MM-DD
+    win:
+      title: 中标信息公示
+      desc: 最新中标结果公开公示，实时同步
+      more: {text: 更多 ›, href: "/invitationPitch?type=20&page=1"}
+      detail_prefix: /invitationPitch/detail/20/
+      count: 5
+      date_format: MM-DD
+    hall: {text: 进入服务大厅 ↗, href: /invitationPitch}
+
+  # ---------- 建筑金融服务 ----------
+  finance:
+    selector: ".finance-section"
+    module: 建筑金融服务
+    heading:
+      title: 建筑金融服务
+      subtitle: 创新保险和普惠金融服务，为企业提供安全与全链双重保障
+    enter: {text: 进入金融专区 ↗, href: /finance}
+    cards:
+      - {name: 支付担保, desc: 工程款支付担保，缓解建筑业企业现金流压力, tags: [先行赔付, 精准支持放款, 主责平台监管], action: 立即体验 →, href: /paymentGuarantee}
+      - {name: 履约担保, desc: 覆盖招标与施工全过程履约增信，助力项目中标, tags: [替代现金保证金, 工程履约保障, 操作便捷], action: 查看详情 →, href: /finance/detail/performance}
+      - {name: 农民工工资支付担保, desc: 专户代发+工资支付担保，切实保障一线工人权益, tags: [政策守护, 免除存银行, 对接监管系统], action: 查看详情 →, href: /finance/detail/wage-guarantee}
+      - {name: 项目融资, desc: 基于项目合同对接银行信贷融资, tags: [纯信用免抵押, 按天计息, 开工即融资], action: 查看详情 →, href: /finance/detail/project-financing}
+      - {name: 票据融资, desc: 供应链票据拆分流转，盘活应收账款, tags: [银承商承均可, 线上核验, 到账快], action: 查看详情 →, href: /finance/detail/bill-financing}
+      - {name: 订单融资, desc: 凭真实订单快速融资，按需提款, tags: [凭订单融资, 覆盖全周期, 缓解垫资压力], action: 查看详情 →, href: /finance/detail/order-financing}
+      - {name: 建筑工人意外险, desc: 一线工人意外伤害保障，线上投保, tags: [团体投保, 按项目承保, 保额灵活], action: 查看详情 →, href: /finance/detail/worker-accident}
+      - {name: 雇主责任险, desc: 转移用工风险，企业安心用工, tags: [转移用工风险, 覆盖工作时间, 适配分包用工], action: 查看详情 →, href: /finance/detail/employer-liability}
+
+  # ---------- 产业政策 ----------
+  policy:
+    selector: ".policy-section"
+    module: 产业政策
+    heading:
+      title: 产业政策
+      subtitle: 政策法规权威发布 · 行业动态 · 政策解读，助力企业读懂政策、用好政策
+    promo:
+      title: 政策一站读懂
+      title2: 企业精准受益
+      desc: 汇聚国家、天津市两级住建产业政策，配套解读与申报指引
+    tabs:
+      - {text: 产业政策, selected_by_default: true, count: 6, more_text: 更多政策 ↗, more_href: "/industryNews?tab=policy_information"}
+      - {text: 行业动态, selected_by_default: false, count: 6, more_text: 更多政策 ↗, more_href: "/industryNews?tab=policy_dynamics"}
+      - {text: 政策解读, selected_by_default: false, count: 4, more_text: 更多政策 ↗, more_href: "/industryNews?tab=policy_interpretation"}
+      - {text: 会展活动, selected_by_default: false, count: 4, more_text: 更多活动 ↗, more_href: /exhibitionActivity}
+    item_detail_prefix: /industryNews/detail/
+    date_pattern: "\\d{4}-\\d{2}-\\d{2}"
+
+# ==================== 已知缺陷（口径登记，避免用例各写各的） ====================
+known_issues:
+  - id: BUG-IC-01
+    case: [WEB-088, WEB-089, WEB-090, WEB-091]
+    kind: 已被替代
+    superseded_by: BUG-SMART-01
+    desc: PC 端智能建造四张卡点击无跳转（H5 端正常）
+    decision: 按需求写，用例标红；口径已由 BUG-SMART-01 细化，清单中合并展示
+  - id: BUG-SVC-02
+    case: [WEB-020]
+    kind: 已撤销
+    desc: 2026-12-09 复核：五个一级类目二级项均为 button.service-child；仅「AI数字工具集」为 disabled，已归入 BUG-SMART-01
+    decision: 原“副标题为纯文本 span”描述已过时，条目撤销，不再作为缺陷
+  - id: BUG-SVC-03
+    case: [WEB-027]
+    kind: 风险备注
+    desc: 悬停高亮未改变背景色/文字色（bg 仍 rgba(0,0,0,0)、color 仍 rgb(23,26,29)），实现方式是行加 class is-active + 右侧浮层出现
+    decision: 口径差异不阻断；用例断言「同一时刻唯一 is-active + 浮层出现」，颜色是否需主题色待产品确认
+  - id: BUG-BAN-01
+    case: [WEB-030]
+    desc: Banner 文案位图化——slide 内只有 <img>，无主标题/副标题文本节点，全页唯一 h1 是 sr-only 的「天津市建筑产业互联网平台」
+    decision: 按需求写（要求可读文案 + 全页最大标题级），用例 xfail(strict)
+  - id: BUG-BAN-05
+    case: [WEB-040]
+    desc: 未登录提交求购询价：无登录引导、无成功提示，弹窗直接关闭；首轮实测曾在「提交中…」停留超 12s
+    decision: 按需求写，用例 xfail(strict)
+  - id: BUG-BAN-06
+    case: [WEB-047]
+    kind: 风险备注
+    desc: 资讯标签选中态只有蓝色文字（rgb(22,83,255)），没有需求描述的下划线
+    decision: 口径差异不阻断；用例断言 aria-selected 唯一 + 蓝色文字，下划线待产品确认
+  - id: BUG-BAN-07
+    case: [WEB-038]
+    desc: 已登录点「发布供给商品」在新标签打开后台，但落在后台首页 /zjw-manager-web/#/home/index，不是商品发布页；「快速发布需求」则正确落到 #/requirementRelease/requirementReleaseList/index
+    decision: 按需求写，用例 xfail(strict)
+  - id: BUG-BAN-08
+    case: [WEB-041]
+    kind: 风险备注
+    desc: 已登录提交求购询价后弹窗直接关闭，无成功 toast；「我的需求」列表是否新增需进后台核对，当前用例未覆盖后台
+    decision: 口径差异不阻断；用例断言「弹窗关闭且无错误提示」并 attach 说明
+  - id: BUG-SMART-01
+    case: [WEB-105]
+    desc: 智能建造「AI数字工具集」卡片的标题按钮点击无响应（不开新标签、无提示）；卡内 3 个工具子项（建筑学长AI / EVAI建筑大师 / TransBIM）均可正常新标签跳转，其余 3 张卡跳转正常
+    decision: 仅保留「卡标题按钮无动作」一项，降为轻微/P3；3 个工具子项误判已撤销（WEB-091 转绿）
+  - id: BUG-PUB-01
+    case: [WEB-119]
+    kind: 风险备注
+    desc: 《改版说明》本期暂无中标页应隐藏「中标信息公示」入口，线上仍展示 5 条中标数据且可点开详情
+    decision: 用例按「若保留则数据完整」验证（当前通过），是否隐藏待产品确认
+  - id: DISC-LAYOUT-01
+    kind: 口径差异
+    case: [WEB-106, WEB-110]
+    desc: 智能建造四卡与公共信息四入口卡实测均为单行 4 列（各 348 宽、等高、间距一致），用例原按 2×2 描述
+    decision: 按实测口径断言（单行 4 列、等高、列间距误差 ≤2px、无压盖），用例文本同步更正；是否改 2×2 由设计确认
+  - id: DISC-PLATFORM-01
+    kind: 口径差异
+    case: [WEB-051, WEB-052, WEB-053, WEB-054, WEB-055]
+    desc: 平台数据指标实测为手风琴（6 卡同行、首卡 420 宽展开、其余 5 卡 190 宽、切换靠悬停），需求写的是 6 等分并带数字滚动动效，现网无任何计数动效
+    decision: 按实测口径断言（6 卡同行、active 唯一、宽高与间距）；数字滚动动效缺失去留由产品确认
+  - id: BUG-FOOT-01
+    case: [WEB-219]
+    kind: 风险备注
+    desc: 页脚「示范企业」实测落 /intelligentConstruction（需求写 /merchant）；「新技术新产品」实测同样落 /intelligentConstruction（需求写 /intelligentConstruction/technologyProductMoreData）
+    decision: 断言按实测落点写并 attach 差异说明，路由修正由前端挂单
+  - id: BUG-RES-01
+    case: [WEB-221]
+    severity: 一般
+    priority: P2
+    desc: 首页所有 XHR/fetch 返回 500 时，顶部导航整体不渲染（header.pc-navbar 不存在），页面保留部分静态文案但没有可用的导航骨架
+    decision: 属全站接口故障场景，导航消失真实但 P1 过重，降为 P2；按需求写（骨架保留 + 局部降级），用例 xfail(strict)
+  - id: BUG-SEO-01
+    case: [WEB-231]
+    desc: 首页 head 只有 viewport/keywords/description 三个 meta，没有任何 og:title / og:image / og:description，微信、钉钉、企微分享无标题与缩略图；title 与唯一 h1 正常
+    decision: title/description/keywords/h1 按硬断言判定；og 部分用 pytest.xfail 标记，前端补 head 后自动转通过
+

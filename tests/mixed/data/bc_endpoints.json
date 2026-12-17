@@ -1,0 +1,3098 @@
+[
+ {
+  "case_id": "P3-B-001",
+  "layer": "B",
+  "controller": "GwNewsInfoController",
+  "method": "GET",
+  "path": "/gw/news/pub/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-002",
+  "layer": "B",
+  "controller": "GwBrandController",
+  "method": "GET",
+  "path": "/gw/brand/list/{type}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-003",
+  "layer": "B",
+  "controller": "GwDemonstrationProjectController",
+  "method": "GET",
+  "path": "/gw/demonstration-project/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-004",
+  "layer": "B",
+  "controller": "GwDemonstrationEnterpriseController",
+  "method": "GET",
+  "path": "/gw/demonstration-enterprise/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-005",
+  "layer": "B",
+  "controller": "GwNewsTechnologyProductController",
+  "method": "GET",
+  "path": "/gw/technology-product/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-006",
+  "layer": "B",
+  "controller": "GwNewsInfoController",
+  "method": "GET",
+  "path": "/gw/news/pub/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-007",
+  "layer": "B",
+  "controller": "GwProjectCaseInfoController",
+  "method": "GET",
+  "path": "/gw/project-case/pub/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-008",
+  "layer": "B",
+  "controller": "GwBannerConfigController",
+  "method": "GET",
+  "path": "/gw/banner-config/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-009",
+  "layer": "B",
+  "controller": "GwHotWordController",
+  "method": "GET",
+  "path": "/gw/hot-word/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-010",
+  "layer": "B",
+  "controller": "GwIndustryServiceConfigController",
+  "method": "GET",
+  "path": "/gw/industry-service-config/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-011",
+  "layer": "B",
+  "controller": "SysLogLoginController",
+  "method": "POST",
+  "path": "/sys/log/login/export",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-012",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "DELETE",
+  "path": "/banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-013",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "GET",
+  "path": "/banner-config/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-014",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "GET",
+  "path": "/banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-015",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "POST",
+  "path": "/banner-config/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-016",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "PUT",
+  "path": "/banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-017",
+  "layer": "B",
+  "controller": "BannerConfigController",
+  "method": "PUT",
+  "path": "/banner-config/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-018",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "DELETE",
+  "path": "/brand/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-019",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "GET",
+  "path": "/brand/list/{type}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-020",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "GET",
+  "path": "/brand/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-021",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "GET",
+  "path": "/brand/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-022",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "POST",
+  "path": "/brand/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-023",
+  "layer": "B",
+  "controller": "BrandController",
+  "method": "PUT",
+  "path": "/brand/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-024",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "DELETE",
+  "path": "/monitor/cache/delCacheAll",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-025",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "DELETE",
+  "path": "/monitor/cache/delCacheKey/{cacheKey}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-026",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "DELETE",
+  "path": "/monitor/cache/delCacheKeys/{cacheKey}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-027",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "GET",
+  "path": "/monitor/cache/getCacheKeys",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-028",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "GET",
+  "path": "/monitor/cache/getCacheKeys/{cacheKey}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-029",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "GET",
+  "path": "/monitor/cache/getCacheValue/{cacheKey}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-030",
+  "layer": "B",
+  "controller": "CacheController",
+  "method": "GET",
+  "path": "/monitor/cache/info",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-031",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "DELETE",
+  "path": "/common-problem/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-032",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "GET",
+  "path": "/common-problem/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-033",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "GET",
+  "path": "/common-problem/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-034",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "POST",
+  "path": "/common-problem/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-035",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "PUT",
+  "path": "/common-problem/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-036",
+  "layer": "B",
+  "controller": "CommonProblemsController",
+  "method": "PUT",
+  "path": "/common-problem/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-037",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "DELETE",
+  "path": "/demonstration-enterprise/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-038",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "GET",
+  "path": "/demonstration-enterprise/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-039",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "GET",
+  "path": "/demonstration-enterprise/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-040",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "POST",
+  "path": "/demonstration-enterprise/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-041",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "PUT",
+  "path": "/demonstration-enterprise/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-042",
+  "layer": "B",
+  "controller": "DemonstrationEnterpriseController",
+  "method": "PUT",
+  "path": "/demonstration-enterprise/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-043",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "DELETE",
+  "path": "/demonstration-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-044",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "GET",
+  "path": "/demonstration-project/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-045",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "GET",
+  "path": "/demonstration-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-046",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "POST",
+  "path": "/demonstration-project/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-047",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "PUT",
+  "path": "/demonstration-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-048",
+  "layer": "B",
+  "controller": "DemonstrationProjectController",
+  "method": "PUT",
+  "path": "/demonstration-project/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-049",
+  "layer": "B",
+  "controller": "EnterpriseInputOutputController",
+  "method": "DELETE",
+  "path": "/input-output/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-050",
+  "layer": "B",
+  "controller": "EnterpriseInputOutputController",
+  "method": "GET",
+  "path": "/input-output/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-051",
+  "layer": "B",
+  "controller": "EnterpriseInputOutputController",
+  "method": "GET",
+  "path": "/input-output/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-052",
+  "layer": "B",
+  "controller": "EnterpriseInputOutputController",
+  "method": "POST",
+  "path": "/input-output/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-053",
+  "layer": "B",
+  "controller": "EnterpriseInputOutputController",
+  "method": "PUT",
+  "path": "/input-output/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-054",
+  "layer": "B",
+  "controller": "EnterpriseMajorProjectController",
+  "method": "DELETE",
+  "path": "/major-project/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-055",
+  "layer": "B",
+  "controller": "EnterpriseMajorProjectController",
+  "method": "GET",
+  "path": "/major-project/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-056",
+  "layer": "B",
+  "controller": "EnterpriseMajorProjectController",
+  "method": "GET",
+  "path": "/major-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-057",
+  "layer": "B",
+  "controller": "EnterpriseMajorProjectController",
+  "method": "POST",
+  "path": "/major-project/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-058",
+  "layer": "B",
+  "controller": "EnterpriseMajorProjectController",
+  "method": "PUT",
+  "path": "/major-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-059",
+  "layer": "B",
+  "controller": "EnterpriseScienceAwardController",
+  "method": "DELETE",
+  "path": "/award/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-060",
+  "layer": "B",
+  "controller": "EnterpriseScienceAwardController",
+  "method": "GET",
+  "path": "/award/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-061",
+  "layer": "B",
+  "controller": "EnterpriseScienceAwardController",
+  "method": "GET",
+  "path": "/award/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-062",
+  "layer": "B",
+  "controller": "EnterpriseScienceAwardController",
+  "method": "POST",
+  "path": "/award/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-063",
+  "layer": "B",
+  "controller": "EnterpriseScienceAwardController",
+  "method": "PUT",
+  "path": "/award/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-064",
+  "layer": "B",
+  "controller": "EnterpriseScienceInnovationPlatformController",
+  "method": "DELETE",
+  "path": "/service-platform/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-065",
+  "layer": "B",
+  "controller": "EnterpriseScienceInnovationPlatformController",
+  "method": "GET",
+  "path": "/service-platform/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-066",
+  "layer": "B",
+  "controller": "EnterpriseScienceInnovationPlatformController",
+  "method": "GET",
+  "path": "/service-platform/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-067",
+  "layer": "B",
+  "controller": "EnterpriseScienceInnovationPlatformController",
+  "method": "POST",
+  "path": "/service-platform/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-068",
+  "layer": "B",
+  "controller": "EnterpriseScienceInnovationPlatformController",
+  "method": "PUT",
+  "path": "/service-platform/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-069",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "DELETE",
+  "path": "/exhibition-activity/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-070",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "GET",
+  "path": "/exhibition-activity/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-071",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "GET",
+  "path": "/exhibition-activity/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-072",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "POST",
+  "path": "/exhibition-activity/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-073",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "PUT",
+  "path": "/exhibition-activity/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-074",
+  "layer": "B",
+  "controller": "ExhibitionActivityController",
+  "method": "PUT",
+  "path": "/exhibition-activity/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-075",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "DELETE",
+  "path": "/finance-product-server/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-076",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "GET",
+  "path": "/finance-product-server/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-077",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "GET",
+  "path": "/finance-product-server/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-078",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "POST",
+  "path": "/finance-product-server/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-079",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "PUT",
+  "path": "/finance-product-server/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-080",
+  "layer": "B",
+  "controller": "FinanceProductServerController",
+  "method": "PUT",
+  "path": "/finance-product-server/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-081",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "DELETE",
+  "path": "/finance-product-type/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-082",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "GET",
+  "path": "/finance-product-type/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-083",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "GET",
+  "path": "/finance-product-type/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-084",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "GET",
+  "path": "/finance-product-type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-085",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "POST",
+  "path": "/finance-product-type/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-086",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "PUT",
+  "path": "/finance-product-type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-087",
+  "layer": "B",
+  "controller": "FinanceProductTypeController",
+  "method": "PUT",
+  "path": "/finance-product-type/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-088",
+  "layer": "B",
+  "controller": "GwCommonProblemsController",
+  "method": "GET",
+  "path": "/gw/common-problem/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-089",
+  "layer": "B",
+  "controller": "GwDemonstrationProjectController",
+  "method": "GET",
+  "path": "/gw/demonstration-project/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-090",
+  "layer": "B",
+  "controller": "GwExhibitionActivityController",
+  "method": "GET",
+  "path": "/gw/exhibition-activity/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-091",
+  "layer": "B",
+  "controller": "GwExhibitionActivityController",
+  "method": "GET",
+  "path": "/gw/exhibition-activity/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-092",
+  "layer": "B",
+  "controller": "GwExhibitionActivityController",
+  "method": "GET",
+  "path": "/gw/exhibition-activity/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-093",
+  "layer": "B",
+  "controller": "GwIntentionEnterpriseController",
+  "method": "POST",
+  "path": "/gw/intention-enterprise/pub/insert",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-094",
+  "layer": "B",
+  "controller": "GwPopupController",
+  "method": "GET",
+  "path": "/gw/popup/position/{position}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-095",
+  "layer": "B",
+  "controller": "GwProjectCaseInfoController",
+  "method": "GET",
+  "path": "/gw/project-case/pub/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-096",
+  "layer": "B",
+  "controller": "GwResultAnnouncementController",
+  "method": "GET",
+  "path": "/gw/result-announcement/project/{projectId}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-097",
+  "layer": "B",
+  "controller": "GwSupplyBannerConfigController",
+  "method": "GET",
+  "path": "/gw/supply-banner-config/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-098",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "DELETE",
+  "path": "/hot-word/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-099",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "GET",
+  "path": "/hot-word/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-100",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "GET",
+  "path": "/hot-word/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-101",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "POST",
+  "path": "/hot-word/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-102",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "PUT",
+  "path": "/hot-word/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-103",
+  "layer": "B",
+  "controller": "HotWordController",
+  "method": "PUT",
+  "path": "/hot-word/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-104",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "DELETE",
+  "path": "/industry-service-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-105",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "GET",
+  "path": "/industry-service-config/first-level-list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-106",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "GET",
+  "path": "/industry-service-config/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-107",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "GET",
+  "path": "/industry-service-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-108",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "POST",
+  "path": "/industry-service-config/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-109",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "PUT",
+  "path": "/industry-service-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-110",
+  "layer": "B",
+  "controller": "IndustryServiceConfigController",
+  "method": "PUT",
+  "path": "/industry-service-config/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-111",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "DELETE",
+  "path": "/news/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-112",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "GET",
+  "path": "/news/default-covers",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-113",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "GET",
+  "path": "/news/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-114",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "GET",
+  "path": "/news/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-115",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "POST",
+  "path": "/news/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-116",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "PUT",
+  "path": "/news/enable/{id}/{oper}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-117",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "PUT",
+  "path": "/news/top/{id}/{oper}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-118",
+  "layer": "B",
+  "controller": "NewsInfoController",
+  "method": "PUT",
+  "path": "/news/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-119",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "DELETE",
+  "path": "/technology-product/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-120",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "GET",
+  "path": "/technology-product/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-121",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "GET",
+  "path": "/technology-product/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-122",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "POST",
+  "path": "/technology-product/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-123",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "PUT",
+  "path": "/technology-product/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-124",
+  "layer": "B",
+  "controller": "NewsTechnologyProductController",
+  "method": "PUT",
+  "path": "/technology-product/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-125",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "DELETE",
+  "path": "/popup/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-126",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "GET",
+  "path": "/popup/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-127",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "GET",
+  "path": "/popup/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-128",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "GET",
+  "path": "/popup/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-129",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "POST",
+  "path": "/popup/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-130",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "PUT",
+  "path": "/popup/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-131",
+  "layer": "B",
+  "controller": "PopupController",
+  "method": "PUT",
+  "path": "/popup/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-132",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "DELETE",
+  "path": "/project-case/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-133",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "GET",
+  "path": "/project-case/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-134",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "GET",
+  "path": "/project-case/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-135",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "POST",
+  "path": "/project-case/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-136",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "POST",
+  "path": "/project-case/public-save",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-137",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "PUT",
+  "path": "/project-case/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-138",
+  "layer": "B",
+  "controller": "ProjectCaseInfoController",
+  "method": "PUT",
+  "path": "/project-case/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-139",
+  "layer": "B",
+  "controller": "ResultAnnouncementController",
+  "method": "GET",
+  "path": "/result-announcement/project/{projectId}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-140",
+  "layer": "B",
+  "controller": "ResultAnnouncementController",
+  "method": "POST",
+  "path": "/result-announcement/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-141",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "DELETE",
+  "path": "/schedule/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-142",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "GET",
+  "path": "/schedule/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-143",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "GET",
+  "path": "/schedule/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-144",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "POST",
+  "path": "/schedule/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-145",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "PUT",
+  "path": "/schedule/change-status/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-146",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "PUT",
+  "path": "/schedule/run/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-147",
+  "layer": "B",
+  "controller": "ScheduleJobController",
+  "method": "PUT",
+  "path": "/schedule/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-148",
+  "layer": "B",
+  "controller": "ScheduleJobLogController",
+  "method": "GET",
+  "path": "/schedule/log/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-149",
+  "layer": "B",
+  "controller": "ScheduleJobLogController",
+  "method": "GET",
+  "path": "/schedule/log/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-150",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/cpu",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-151",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/disk",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-152",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/info",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-153",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/jvm",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-154",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/mem",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-155",
+  "layer": "B",
+  "controller": "ServerController",
+  "method": "GET",
+  "path": "/monitor/server/sys",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-156",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "DELETE",
+  "path": "/supply-banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-157",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "GET",
+  "path": "/supply-banner-config/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-158",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "GET",
+  "path": "/supply-banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-159",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "POST",
+  "path": "/supply-banner-config/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-160",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "PUT",
+  "path": "/supply-banner-config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-161",
+  "layer": "B",
+  "controller": "SupplyBannerConfigController",
+  "method": "PUT",
+  "path": "/supply-banner-config/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-162",
+  "layer": "B",
+  "controller": "SysAreaInfoController",
+  "method": "GET",
+  "path": "/sys/area/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-163",
+  "layer": "B",
+  "controller": "SysAreaInfoController",
+  "method": "GET",
+  "path": "/sys/area/full-tree",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-164",
+  "layer": "B",
+  "controller": "SysAreaInfoController",
+  "method": "GET",
+  "path": "/sys/area/tree",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-165",
+  "layer": "B",
+  "controller": "SysAreaInfoController",
+  "method": "GET",
+  "path": "/sys/area/tree/province-city",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-166",
+  "layer": "B",
+  "controller": "SysDictDataController",
+  "method": "DELETE",
+  "path": "/sys/dict/data/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-167",
+  "layer": "B",
+  "controller": "SysDictDataController",
+  "method": "GET",
+  "path": "/sys/dict/data/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-168",
+  "layer": "B",
+  "controller": "SysDictDataController",
+  "method": "GET",
+  "path": "/sys/dict/data/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-169",
+  "layer": "B",
+  "controller": "SysDictDataController",
+  "method": "POST",
+  "path": "/sys/dict/data/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-170",
+  "layer": "B",
+  "controller": "SysDictDataController",
+  "method": "PUT",
+  "path": "/sys/dict/data/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-171",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "DELETE",
+  "path": "/sys/dict/type/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-172",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "GET",
+  "path": "/sys/dict/type/all",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-173",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "GET",
+  "path": "/sys/dict/type/list/sql",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-174",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "GET",
+  "path": "/sys/dict/type/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-175",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "GET",
+  "path": "/sys/dict/type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-176",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "POST",
+  "path": "/sys/dict/type/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-177",
+  "layer": "B",
+  "controller": "SysDictTypeController",
+  "method": "PUT",
+  "path": "/sys/dict/type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-178",
+  "layer": "B",
+  "controller": "SysLogExceptionController",
+  "method": "GET",
+  "path": "/sys/log/exception/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-179",
+  "layer": "B",
+  "controller": "SysLogLoginController",
+  "method": "GET",
+  "path": "/sys/log/login/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-180",
+  "layer": "B",
+  "controller": "SysLogOperateController",
+  "method": "GET",
+  "path": "/sys/log/operate/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-181",
+  "layer": "B",
+  "controller": "SysLogSlowSqlController",
+  "method": "GET",
+  "path": "/sys/log/sql/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-182",
+  "layer": "B",
+  "controller": "SysParamsController",
+  "method": "DELETE",
+  "path": "/sys/params/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-183",
+  "layer": "B",
+  "controller": "SysParamsController",
+  "method": "GET",
+  "path": "/sys/params/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-184",
+  "layer": "B",
+  "controller": "SysParamsController",
+  "method": "GET",
+  "path": "/sys/params/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-185",
+  "layer": "B",
+  "controller": "SysParamsController",
+  "method": "POST",
+  "path": "/sys/params/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-186",
+  "layer": "B",
+  "controller": "SysParamsController",
+  "method": "PUT",
+  "path": "/sys/params/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-187",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "DELETE",
+  "path": "/sys/post/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-188",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "GET",
+  "path": "/sys/post/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-189",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "GET",
+  "path": "/sys/post/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-190",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "GET",
+  "path": "/sys/post/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-191",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "POST",
+  "path": "/sys/post/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-192",
+  "layer": "B",
+  "controller": "SysPostController",
+  "method": "PUT",
+  "path": "/sys/post/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-193",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "DELETE",
+  "path": "/sys/sensitive/{names}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-194",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "GET",
+  "path": "/sys/sensitive/download-template",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-195",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "GET",
+  "path": "/sys/sensitive/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-196",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "GET",
+  "path": "/sys/sensitive/{name}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-197",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "POST",
+  "path": "/sys/sensitive/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-198",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "POST",
+  "path": "/sys/sensitive/import",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-199",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "PUT",
+  "path": "/sys/sensitive/{name}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-200",
+  "layer": "B",
+  "controller": "SysSensitiveWordsController",
+  "method": "PUT",
+  "path": "/sys/sensitive/{name}/enable/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-201",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "DELETE",
+  "path": "/unit/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-202",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "GET",
+  "path": "/unit/list/{type}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-203",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "GET",
+  "path": "/unit/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-204",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "GET",
+  "path": "/unit/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-205",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "POST",
+  "path": "/unit/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-B-206",
+  "layer": "B",
+  "controller": "UnitController",
+  "method": "PUT",
+  "path": "/unit/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-001",
+  "layer": "C",
+  "controller": "GwMaterialController",
+  "method": "GET",
+  "path": "/gw/material/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-002",
+  "layer": "C",
+  "controller": "GwEquipmentController",
+  "method": "GET",
+  "path": "/gw/equipment/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-003",
+  "layer": "C",
+  "controller": "GwWorkerController",
+  "method": "GET",
+  "path": "/gw/worker/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-004",
+  "layer": "C",
+  "controller": "GwFinanceProductServerController",
+  "method": "GET",
+  "path": "/gw/finance-product-server/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-005",
+  "layer": "C",
+  "controller": "GwFinanceProductTypeController",
+  "method": "GET",
+  "path": "/gw/finance-product-type/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-006",
+  "layer": "C",
+  "controller": "GwHomeFloorController",
+  "method": "GET",
+  "path": "/gw/home-floor/search",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-007",
+  "layer": "C",
+  "controller": "GwDeclarationRecordController",
+  "method": "POST",
+  "path": "/gw/declaration-record/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-008",
+  "layer": "C",
+  "controller": "GwCostLaborPriceController",
+  "method": "GET",
+  "path": "/gw/cost/labor/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-009",
+  "layer": "C",
+  "controller": "GwCostMaterialPriceController",
+  "method": "GET",
+  "path": "/gw/cost/material/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-010",
+  "layer": "C",
+  "controller": "GwCostConcretePriceController",
+  "method": "GET",
+  "path": "/gw/cost/concrete/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-011",
+  "layer": "C",
+  "controller": "GwCostMortarPriceController",
+  "method": "GET",
+  "path": "/gw/cost/mortar/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-012",
+  "layer": "C",
+  "controller": "GwFinanceProductApplyController",
+  "method": "POST",
+  "path": "/gw/finance-product-apply/pub/insert",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-013",
+  "layer": "C",
+  "controller": "GwHomeFloorController",
+  "method": "GET",
+  "path": "/gw/home-floor/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-014",
+  "layer": "C",
+  "controller": "GwRobotTypeController",
+  "method": "GET",
+  "path": "/gw/robot-type/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-015",
+  "layer": "C",
+  "controller": "AutoAuditConfigController",
+  "method": "DELETE",
+  "path": "/config/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-016",
+  "layer": "C",
+  "controller": "AutoAuditConfigController",
+  "method": "GET",
+  "path": "/config/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-017",
+  "layer": "C",
+  "controller": "AutoAuditConfigController",
+  "method": "GET",
+  "path": "/config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-018",
+  "layer": "C",
+  "controller": "AutoAuditConfigController",
+  "method": "PUT",
+  "path": "/config/enable/{id}/{oper}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-019",
+  "layer": "C",
+  "controller": "AutoAuditConfigController",
+  "method": "PUT",
+  "path": "/config/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-020",
+  "layer": "C",
+  "controller": "CostBillingParamController",
+  "method": "GET",
+  "path": "/cost-billing-param/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-021",
+  "layer": "C",
+  "controller": "CostBillingParamController",
+  "method": "PATCH",
+  "path": "/cost-billing-param/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-022",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "DELETE",
+  "path": "/cost-import/record/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-023",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/exists",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-024",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/file-types",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-025",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/record/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-026",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/record/{id}/error/export",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-027",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/record/{id}/error/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-028",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/record/{id}/url",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-029",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "GET",
+  "path": "/cost-import/template/{fileType}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-030",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "POST",
+  "path": "/cost-import/parse",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-031",
+  "layer": "C",
+  "controller": "CostImportController",
+  "method": "POST",
+  "path": "/cost-import/record/{id}/confirm",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-032",
+  "layer": "C",
+  "controller": "DeclarationRecordController",
+  "method": "GET",
+  "path": "/declaration-record/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-033",
+  "layer": "C",
+  "controller": "DeclarationRecordController",
+  "method": "GET",
+  "path": "/declaration-record/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-034",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "DELETE",
+  "path": "/equipment-sale/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-035",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "GET",
+  "path": "/equipment-sale/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-036",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "GET",
+  "path": "/equipment-sale/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-037",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "POST",
+  "path": "/equipment-sale/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-038",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "POST",
+  "path": "/equipment-sale/review",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-039",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "POST",
+  "path": "/equipment-sale/top/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-040",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "PUT",
+  "path": "/equipment-sale/{ids}/republish",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-041",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "PUT",
+  "path": "/equipment-sale/{ids}/take-down",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-042",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "PUT",
+  "path": "/equipment-sale/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-043",
+  "layer": "C",
+  "controller": "EquipmentController",
+  "method": "PUT",
+  "path": "/equipment-sale/{id}/change-avatar",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-044",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "DELETE",
+  "path": "/equipment-rent/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-045",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "GET",
+  "path": "/equipment-rent/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-046",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "GET",
+  "path": "/equipment-rent/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-047",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "POST",
+  "path": "/equipment-rent/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-048",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "POST",
+  "path": "/equipment-rent/review",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-049",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "PUT",
+  "path": "/equipment-rent/{ids}/republish",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-050",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "PUT",
+  "path": "/equipment-rent/{ids}/take-down",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-051",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "PUT",
+  "path": "/equipment-rent/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-052",
+  "layer": "C",
+  "controller": "EquipmentRentController",
+  "method": "PUT",
+  "path": "/equipment-rent/{id}/change-avatar",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-053",
+  "layer": "C",
+  "controller": "GwCostConcretePriceController",
+  "method": "GET",
+  "path": "/gw/cost/concrete/billing-rules",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-054",
+  "layer": "C",
+  "controller": "GwCostConcretePriceController",
+  "method": "GET",
+  "path": "/gw/cost/concrete/filter",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-055",
+  "layer": "C",
+  "controller": "GwCostConcretePriceController",
+  "method": "POST",
+  "path": "/gw/cost/concrete/calculate",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-056",
+  "layer": "C",
+  "controller": "GwCostLaborPriceController",
+  "method": "GET",
+  "path": "/gw/cost/labor/filter",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-057",
+  "layer": "C",
+  "controller": "GwCostMaterialPriceController",
+  "method": "GET",
+  "path": "/gw/cost/material/category/tree",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-058",
+  "layer": "C",
+  "controller": "GwCostMaterialPriceController",
+  "method": "GET",
+  "path": "/gw/cost/material/filter",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-059",
+  "layer": "C",
+  "controller": "GwCostMaterialPriceController",
+  "method": "GET",
+  "path": "/gw/cost/material/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-060",
+  "layer": "C",
+  "controller": "GwCostMortarPriceController",
+  "method": "GET",
+  "path": "/gw/cost/mortar/filter",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-061",
+  "layer": "C",
+  "controller": "GwDeclarationRecordController",
+  "method": "GET",
+  "path": "/gw/declaration-record/{projectCaseId}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-062",
+  "layer": "C",
+  "controller": "GwEquipmentController",
+  "method": "GET",
+  "path": "/gw/equipment/count/{areaCode}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-063",
+  "layer": "C",
+  "controller": "GwEquipmentController",
+  "method": "GET",
+  "path": "/gw/equipment/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-064",
+  "layer": "C",
+  "controller": "GwEquipmentController",
+  "method": "GET",
+  "path": "/gw/equipment/{id}/recommend",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-065",
+  "layer": "C",
+  "controller": "GwFinanceProductServerController",
+  "method": "GET",
+  "path": "/gw/finance-product-server/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-066",
+  "layer": "C",
+  "controller": "GwInvitationPitchController",
+  "method": "GET",
+  "path": "/gw/invitation-pitch/company-details",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-067",
+  "layer": "C",
+  "controller": "GwInvitationPitchController",
+  "method": "GET",
+  "path": "/gw/invitation-pitch/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-068",
+  "layer": "C",
+  "controller": "GwMaterialController",
+  "method": "GET",
+  "path": "/gw/material/count/{areaCode}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-069",
+  "layer": "C",
+  "controller": "GwMaterialController",
+  "method": "GET",
+  "path": "/gw/material/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-070",
+  "layer": "C",
+  "controller": "GwMaterialController",
+  "method": "GET",
+  "path": "/gw/material/{id}/recommend",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-071",
+  "layer": "C",
+  "controller": "GwOCRController",
+  "method": "GET",
+  "path": "/gw/ocr/pub-key/{t}",
+  "active": true,
+  "manual": true
+ },
+ {
+  "case_id": "P3-C-072",
+  "layer": "C",
+  "controller": "GwOCRController",
+  "method": "POST",
+  "path": "/gw/ocr/lic",
+  "active": true,
+  "manual": true
+ },
+ {
+  "case_id": "P3-C-073",
+  "layer": "C",
+  "controller": "GwRobotInfoController",
+  "method": "GET",
+  "path": "/gw/robot-info/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-074",
+  "layer": "C",
+  "controller": "GwRobotInfoController",
+  "method": "GET",
+  "path": "/gw/robot-info/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-075",
+  "layer": "C",
+  "controller": "GwWeixinController",
+  "method": "POST",
+  "path": "/gw/weixin/pub/signature/get",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-076",
+  "layer": "C",
+  "controller": "GwWorkerController",
+  "method": "GET",
+  "path": "/gw/worker/dict/{dictType}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-077",
+  "layer": "C",
+  "controller": "GwWorkerController",
+  "method": "GET",
+  "path": "/gw/worker/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-078",
+  "layer": "C",
+  "controller": "IndexController",
+  "method": "GET",
+  "path": "/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-079",
+  "layer": "C",
+  "controller": "IndexStatisticsController",
+  "method": "GET",
+  "path": "/index/industrial-map",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-080",
+  "layer": "C",
+  "controller": "IndexStatisticsController",
+  "method": "GET",
+  "path": "/index/statistics",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-081",
+  "layer": "C",
+  "controller": "IndexStatisticsController",
+  "method": "GET",
+  "path": "/index/supply-statistics",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-082",
+  "layer": "C",
+  "controller": "IndexStatisticsController",
+  "method": "GET",
+  "path": "/index/todo-statistics",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-083",
+  "layer": "C",
+  "controller": "IndexStatisticsController",
+  "method": "GET",
+  "path": "/index/user-statistics",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-084",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "DELETE",
+  "path": "/material-sale/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-085",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "GET",
+  "path": "/material-sale/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-086",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "GET",
+  "path": "/material-sale/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-087",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "POST",
+  "path": "/material-sale/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-088",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "POST",
+  "path": "/material-sale/review",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-089",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "POST",
+  "path": "/material-sale/top/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-090",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "PUT",
+  "path": "/material-sale/{ids}/republish",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-091",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "PUT",
+  "path": "/material-sale/{ids}/take-down",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-092",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "PUT",
+  "path": "/material-sale/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-093",
+  "layer": "C",
+  "controller": "MaterialController",
+  "method": "PUT",
+  "path": "/material-sale/{id}/change-avatar",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-094",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "DELETE",
+  "path": "/material-rent/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-095",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "GET",
+  "path": "/material-rent/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-096",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "GET",
+  "path": "/material-rent/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-097",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "POST",
+  "path": "/material-rent/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-098",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "POST",
+  "path": "/material-rent/review",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-099",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "PUT",
+  "path": "/material-rent/{ids}/republish",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-100",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "PUT",
+  "path": "/material-rent/{ids}/take-down",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-101",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "PUT",
+  "path": "/material-rent/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-102",
+  "layer": "C",
+  "controller": "MaterialRentController",
+  "method": "PUT",
+  "path": "/material-rent/{id}/change-avatar",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-103",
+  "layer": "C",
+  "controller": "OCRController",
+  "method": "POST",
+  "path": "/ocr/id-card/back",
+  "active": false,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-104",
+  "layer": "C",
+  "controller": "OCRController",
+  "method": "POST",
+  "path": "/ocr/id-card/font",
+  "active": false,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-105",
+  "layer": "C",
+  "controller": "OCRController",
+  "method": "POST",
+  "path": "/ocr/lic",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-106",
+  "layer": "C",
+  "controller": "PojoValidatorController",
+  "method": "POST",
+  "path": "/easyTrans/proxy/{targetClass}/find-by-field",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-107",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "DELETE",
+  "path": "/robot-info/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-108",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "GET",
+  "path": "/robot-info/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-109",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "GET",
+  "path": "/robot-info/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-110",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "POST",
+  "path": "/robot-info/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-111",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "PUT",
+  "path": "/robot-info/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-112",
+  "layer": "C",
+  "controller": "RobotInfoController",
+  "method": "PUT",
+  "path": "/robot-info/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-113",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "DELETE",
+  "path": "/robot-type/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-114",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "GET",
+  "path": "/robot-type/list",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-115",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "GET",
+  "path": "/robot-type/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-116",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "GET",
+  "path": "/robot-type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-117",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "POST",
+  "path": "/robot-type/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-118",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "PUT",
+  "path": "/robot-type/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-119",
+  "layer": "C",
+  "controller": "RobotTypeController",
+  "method": "PUT",
+  "path": "/robot-type/{id}/{status}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-120",
+  "layer": "C",
+  "controller": "SmsLogController",
+  "method": "GET",
+  "path": "/message/sms/log/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-121",
+  "layer": "C",
+  "controller": "SmsLogController",
+  "method": "GET",
+  "path": "/message/sms/log/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-122",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "DELETE",
+  "path": "/message/sms/platform/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-123",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "GET",
+  "path": "/message/sms/platform/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-124",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "GET",
+  "path": "/message/sms/platform/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-125",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "POST",
+  "path": "/message/sms/platform/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-126",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "POST",
+  "path": "/message/sms/platform/send",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-127",
+  "layer": "C",
+  "controller": "SmsPlatformController",
+  "method": "PUT",
+  "path": "/message/sms/platform/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-128",
+  "layer": "C",
+  "controller": "UserOnlineController",
+  "method": "DELETE",
+  "path": "/monitor/user/{accessToken}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-129",
+  "layer": "C",
+  "controller": "UserOnlineController",
+  "method": "GET",
+  "path": "/monitor/user/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-130",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "DELETE",
+  "path": "/worker/{ids}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-131",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "GET",
+  "path": "/worker/page",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-132",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "GET",
+  "path": "/worker/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-133",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "POST",
+  "path": "/worker/",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-134",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "POST",
+  "path": "/worker/review",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-135",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "POST",
+  "path": "/worker/top/{id}",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-136",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "PUT",
+  "path": "/worker/{ids}/republish",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-137",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "PUT",
+  "path": "/worker/{ids}/take-down",
+  "active": true,
+  "manual": false
+ },
+ {
+  "case_id": "P3-C-138",
+  "layer": "C",
+  "controller": "WorkerController",
+  "method": "PUT",
+  "path": "/worker/{id}",
+  "active": true,
+  "manual": false
+ }
+]

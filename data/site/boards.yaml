@@ -1,0 +1,97 @@
+schema_version: 1
+# 板块注册表 —— 框架脚本的唯一遍历入口
+#
+# 字段说明：
+#   key      数据文件前缀，data/site/<key>_web.yaml / <key>_h5.yaml
+#   prefix   用例编号前缀；null 表示沿用首页的 WEB-/H5- 老编号
+#   status   active=已接入框架（脚本会审计/对账/出清单）；pending=仅登记，未开工
+#   web/h5   path=入口路由，tests=用例文件或目录，junit=该端 junit 文件名
+#   cases    用例表（Excel）；sheets 为 Web/H5 两个 sheet 名
+boards:
+  - key: home
+    name: 智建网首页
+    prefix: null
+    status: active
+    web:
+      path: /
+      tests: tests/web
+      junit: junit_web.xml
+    h5:
+      path: /
+      tests: tests/h5
+      junit: junit_h5.xml
+    cases: testercase/智建网首页测试用例_Web+H5.xlsx
+    sheets:
+      web: Web端测试用例
+      h5: H5端测试用例
+
+  - key: supply_hall
+    name: 供应大厅
+    prefix: SUP
+    status: active
+    web:
+      path: /supplyHall
+      tests: tests/web/test_web_supply_hall.py
+      junit: junit_sup_web.xml
+    h5:
+      path: /supplyHall
+      tests: tests/h5/test_h5_supply_hall.py
+      junit: junit_sup_h5.xml
+    cases: testercase/智建网供应大厅测试用例_Web+H5.xlsx
+    sheets:
+      web: Web端测试用例
+      h5: H5端测试用例
+
+  - key: intelligent_construction
+    name: 智能建造
+    prefix: IC
+    status: active
+    web: {path: /intelligentConstruction, tests: tests/web/test_web_intelligent_construction.py, junit: junit_ic_web.xml}
+    h5: {path: /intelligentConstruction, tests: tests/h5/test_h5_intelligent_construction.py, junit: junit_ic_h5.xml}
+    cases: testercase/智建网智能建造测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}
+
+  - key: price_info
+    name: 价格信息
+    prefix: PRC
+    status: active
+    web: {path: /priceInfo, tests: tests/web/test_web_price_info.py, junit: junit_prc_web.xml}
+    h5: {path: /priceInfo, tests: tests/h5/test_h5_price_info.py, junit: junit_prc_h5.xml}
+    cases: testercase/智建网价格信息测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}
+
+  - key: finance
+    name: 建筑金融
+    prefix: FIN
+    status: active
+    web: {path: /finance, tests: tests/web/test_web_finance_board.py, junit: junit_fin_web.xml}
+    h5: {path: /finance, tests: tests/h5/test_h5_finance_board.py, junit: junit_fin_h5.xml}
+    cases: testercase/智建网建筑金融测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}
+
+  - key: policy
+    name: 产业政策
+    prefix: POL
+    status: active
+    web: {path: /industryNews, tests: tests/web/test_web_policy_board.py, junit: junit_pol_web.xml}
+    h5: {path: /industryNews, tests: tests/h5/test_h5_policy_board.py, junit: junit_pol_h5.xml}
+    cases: testercase/智建网产业政策测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}
+
+  - key: industry_association
+    name: 产业协会
+    prefix: ASN
+    status: active
+    web: {path: /industryAssociation, tests: tests/web/test_web_industry_association.py, junit: junit_asn_web.xml}
+    h5: {path: /industryAssociation, tests: tests/h5/test_h5_industry_association.py, junit: junit_asn_h5.xml}
+    cases: testercase/智建网产业协会测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}
+
+  - key: achievement
+    name: 成果转化
+    prefix: ACH
+    status: active
+    web: {path: /achievementTransformation, tests: tests/web/test_web_achievement.py, junit: junit_ach_web.xml}
+    h5: {path: /achievementTransformation, tests: tests/h5/test_h5_achievement.py, junit: junit_ach_h5.xml}
+    cases: testercase/智建网成果转化测试用例_Web+H5.xlsx
+    sheets: {web: Web端测试用例, h5: H5端测试用例}

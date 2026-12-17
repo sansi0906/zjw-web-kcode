@@ -1,0 +1,58 @@
+# 智能建造板块（H5，iPhone 12 390×844）— 2026-12-07 实测校准
+name: 智能建造
+route: /intelligentConstruction
+title: 天津市建筑产业互联网平台
+
+auth: [登录, 注册]
+hero_title: 智建生态 链通未来
+# 移动端不渲染首屏 banner（页面从「登录/注册」直接进入申报区），已实测确认
+hero_on_h5: false
+apply_title: 天津市智能建造种子企业、新技术新产品及典型项目案例申报
+apply_placeholder_text: 这是一个智能建造申报
+
+projects:
+  count: 3
+  # 移动端按 375px 设计稿等比缩放（375→390 放大 1.0417 倍）：
+  # 卡片类名 w-[240px] h-[191px] → 实际渲染 250×199
+  card_width: 250
+  card_height: 199
+  # 卡片行 .section-project 为横向滚动容器：scrollWidth 799 / clientWidth 390
+  wrap_scroll_width: 799
+
+techs:
+  count: 6
+  click_host: mp.weixin.qq.com
+
+standards:
+  page_size: 4
+  total: 7
+  pages: 2
+
+footer:
+  phone: 400-115-0629
+
+# H5 元素重复渲染：与供应大厅同类问题，取值统一过滤 is_visible()
+dup_dom: true
+
+known_issues:
+  - id: RSK-IC-04
+    case: [IC-H-003]
+    severity: 提示
+    priority: P3
+    desc: >-
+      H5 首屏没有 PC 的 hero banner（「智建生态 链通未来」+ 描述），
+      登录/注册之后直接进入申报区，与 PC 首屏信息结构不一致。
+    expect: "两端首屏信息结构一致，或产品明确说明 H5 另有设计"
+    actual: "H5 无 hero 区块，首屏直接为申报区"
+    decision: 先按现状断言（hero_on_h5=false），待产品确认是否设计如此
+
+  - id: BUG-IC-02
+    case: [IC-H-005]
+    severity: 一般
+    priority: P2
+    desc: >-
+      H5 申报区同样使用占位素材：图为「我是一个logo」，描述为
+      「这是一个智能建造申报」重复 5 次。
+    expect: "申报区展示正式海报与正式文案"
+    actual: "占位图 + 占位描述重复"
+    decision: 与 PC 同一缺陷，用例 xfail(strict)

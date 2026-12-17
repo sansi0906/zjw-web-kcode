@@ -36,6 +36,30 @@ reports/
 logs/
 bugs/
 
+# Local archive
+归档/
+
+# Internal integration assets: require real accounts, internal DB/API; keep local only
+/tests/mixed/test_*.py
+/tests/mixed/test_accounts.json
+/tests/mixed/ensure_accounts.py
+/tests/mixed/verify_accounts.py
+
+# Internal test deliverables / evidence (accounts, defect proof, scraped data)
+/testercase/
+/sheets/
+/docs/fixed_test_accounts.md
+/docs/test_runbook.md
+
+# Root working exports (asset/online/bug snapshots)
+/asset_*.csv
+/asset_*.json
+/online_*.csv
+/online_*.json
+/bug*.csv
+/bug*.json
+/*_patch.json
+
 # IDE
 .idea/
 .vscode/

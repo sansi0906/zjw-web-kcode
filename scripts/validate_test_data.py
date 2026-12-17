@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tests.conftest import load_test_data  # noqa: E402
+from support.test_data import load_test_data  # noqa: E402
 
 
 def main() -> int:

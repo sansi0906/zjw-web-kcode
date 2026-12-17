@@ -12,10 +12,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from dotenv import load_dotenv
 from pydantic import BaseModel, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# 把 .env 同时注入 os.environ，供 tests/mixed、scripts 里的 os.getenv 使用。
+# 真实地址/账号/口令只放本地 .env，不写入代码与公开仓库。
+load_dotenv(PROJECT_ROOT / ".env")
 
 # ==================== 环境注册表（仅两套环境） ====================
 # 被测站点地址不落库：本地默认 127.0.0.1，内网/联调地址通过 TEST_BASE_URL 或 .env 注入
@@ -48,7 +53,7 @@ class TestConfig(BaseSettings):
     """测试总配置 - 支持从环境变量和 .env 文件读取"""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -75,6 +80,25 @@ class TestConfig(BaseSettings):
     # ---------- 报告 ----------
     reports_dir: str = Field(default="reports", alias="REPORTS_DIR")
     logs_dir: str = Field(default="logs", alias="LOGS_DIR")
+
+    # ---------- 登录账号（真实值只放本地 .env；代码默认留空） ----------
+    test_account: str = Field(default="", alias="TEST_ACCOUNT")
+    test_password: str = Field(default="", alias="TEST_PASSWORD")
+    account_super_admin: str = Field(default="", alias="TEST_ACCOUNT_SUPER_ADMIN")
+    account_operator: str = Field(default="", alias="TEST_ACCOUNT_OPERATOR")
+    account_association: str = Field(default="", alias="TEST_ACCOUNT_ASSOCIATION")
+    account_enterprise: str = Field(default="", alias="TEST_ACCOUNT_ENTERPRISE")
+    account_gov: str = Field(default="", alias="TEST_ACCOUNT_GOV")
+    account_registered: str = Field(default="", alias="TEST_ACCOUNT_REGISTERED")
+    account_disabled: str = Field(default="", alias="TEST_ACCOUNT_DISABLED")
+
+    # ---------- 内部联调地址 / 数据库（真实值只放本地 .env） ----------
+    api_base: str = Field(default="http://127.0.0.1:7400", alias="TEST_API_BASE")
+    db_host: str = Field(default="127.0.0.1", alias="TEST_DB_HOST")
+    db_port: int = Field(default=5432, alias="TEST_DB_PORT")
+    db_name: str = Field(default="zjw", alias="TEST_DB_NAME")
+    db_user: str = Field(default="postgres", alias="TEST_DB_USER")
+    db_password: str = Field(default="", alias="TEST_DB_PASSWORD")
 
     # ---------- 平台 ----------
     platform: str = Field(default="web", alias="PLATFORM")

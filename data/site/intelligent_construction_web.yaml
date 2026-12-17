@@ -1,0 +1,147 @@
+# 智能建造板块（PC）— 2026-12-07 实测校准
+# 用途：组件层只从这里取事实；用例层只做断言。改版先改这里再跑用例。
+name: 智能建造
+route: /intelligentConstruction
+title: 天津市建筑产业互联网平台
+
+nav:
+  items: [首页, 供应大厅, 智能建造, 价格信息, 产业金融, 产业政策, 产业协会]
+  active: 智能建造
+header_actions: [发布需求, 企业入驻]
+
+hero:
+  title: 智建生态 链通未来
+  desc_prefix: 以秉持“共享共建”
+  desc_min_len: 80
+
+# 申报区：标题 + 一张整图 + 一段描述
+apply:
+  title: 天津市智能建造种子企业、新技术新产品及典型项目案例申报
+  img_min_width: 150
+  # 现网该图就是占位素材（图上写着「我是一个logo」），描述是「这是一个智能建造申报」重复 5 次
+  placeholder_text: 这是一个智能建造申报
+  repeat_times: 5
+  bg: intelligent-construction-section-1
+
+# 示范项目：固定 3 张，卡内标题 + 3 个标签 + 整图
+projects:
+  count: 3
+  card_width: 376
+  card_height: 300
+  tags_per_card: 3
+  titles:
+    - 柳林城更地块智汇中心大厦
+    - 海油发展天津海洋装备智能制造基地
+    - 天津市第三中心医院（东丽院区）
+  # 实测：卡片 cursor=auto，点击后 URL 与标签页均不变化
+  clickable: false
+
+# 示范企业：整个 logo 墙是一张整图（section2.webp），不是 15 个独立节点
+enterprises:
+  bg_image_contains: section2
+  image_min_width: 1500
+  image_min_height: 250
+  view_all: 查看全部
+  # 查看全部 -> 新标签 enterpriseProductMoreData
+  more_path: /intelligentConstruction/enterpriseProductMoreData
+
+# 新技术新产品：6 张卡，点击打开外部文章（微信公众号）
+techs:
+  count: 6
+  card_width: 376
+  card_height: 300
+  titles:
+    - 碳控官综合能源管理平台
+    - 基于BIM的挂篮设计软件
+    - 基于北斗卫星的自动化变形监测系统
+    - 数字化交付平台
+    - 装配式搭建
+    - 智能建造管控平台
+  click_host: mp.weixin.qq.com
+  view_all: 查看全部
+  more_path: /intelligentConstruction/technologyProductMoreData
+
+# 标准列表：naive-ui 分页，每页 4 条，共 7 条 / 2 页（第 2 页 3 条）
+standards:
+  page_size: 4
+  total: 7
+  pages: 2
+  page2_count: 3
+  card_height: 223
+  date_pattern: "20\\d{2}-\\d{2}-\\d{2}"
+  detail_path_prefix: /intelligentConstruction/detail/
+  api: /api/gw/news/pub/page
+  api_type: intelligent_building
+
+# 标准详情：标题 + 发布日期(到时秒) + 正文（由 10 张长图组成，非文本）
+standard_detail:
+  body_images_min: 5
+  date_pattern: "20\\d{2}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}"
+
+# 企业更多页
+enterprise_more:
+  crumb: [首页, 智能建造, 当前页面]
+  search_placeholder: 请输入关键字
+  items: 8
+  item_width: 376
+  item_height: 235
+  click_host: mp.weixin.qq.com
+
+# 技术产品更多页：31 条，每页 6 条起
+tech_more:
+  crumb: [首页, 智能建造, 当前页面]
+  items_min: 6
+  pages_min: 2
+
+footer:
+  phone: 400-115-0629
+  copyright_fragment: 工人乐（天津）科技集团
+  icp: 津ICP备2023000582号-12
+
+known_issues:
+  - id: BUG-IC-02
+    case: [IC-W-007, IC-W-008, IC-H-005]
+    severity: 一般
+    priority: P2
+    desc: >-
+      申报区仍是设计占位素材：卡片图是一张写着「我是一个logo」的占位图，
+      描述文案是「这是一个智能建造申报」重复 5 次，直接对外可见。
+    expect: "申报区展示正式申报海报与正式文案（不含「我是一个logo」「这是一个智能建造申报」）"
+    actual: "图片为占位图（图内文字「我是一个logo」），描述重复 5 次占位文案"
+    decision: 内容/素材未上线，用例按正式文案断言并 xfail(strict)；素材替换后自动转绿
+
+  - id: RSK-IC-01
+    case: [IC-W-014]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      示范项目卡片 cursor=auto，点击卡片既不跳转也不开新标签，也没有详情页入口。
+      产品口径未确认是「纯展示」还是「漏了详情跳转」，因此不作为缺陷判定。
+    expect: 若为可点卡片，应进入项目详情；若为纯展示，鼠标形态应保持一致
+    actual: 点击无任何响应（URL 与标签页均不变）
+    decision: 用例只断言「点击不报错、页面不白屏」，跳转缺失登记风险，待产品确认
+
+  - id: RSK-IC-02
+    case: [IC-W-015]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      示范企业 logo 墙是整张位图（_nuxt/section2.webp），15 个企业 logo 没有独立节点，
+      无法逐个校验、也无法单独点击。企业信息只能通过「查看全部」进入列表页查看。
+    expect: 各企业 logo 独立可点或至少可 hover 显示企业名
+    actual: 整张位图，无独立节点
+    decision: 用例只断言整图加载完成 + 查看全部落点；如需逐企业校验，建议产品改为列表渲染
+
+  - id: RSK-IC-03
+    case: [IC-W-026]
+    kind: 风险备注
+    severity: 轻微
+    priority: P3
+    desc: >-
+      新技术新产品卡片点击打开的是微信公众号文章（mp.weixin.qq.com），
+      内容不受本站控制，外链失效/被删时页面无法感知。
+    expect: 建议站内详情页承载，或对外链做可达性监控
+    actual: window.open 到 mp.weixin.qq.com 文章
+    decision: 用例只断言「点击打开外链且域名正确」，外链内容不在本站测试范围

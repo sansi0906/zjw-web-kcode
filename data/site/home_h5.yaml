@@ -1,0 +1,250 @@
+# ============================================================================
+# 智建网 H5 首页（390×844 / iPhone 12 仿真，由 UA 判定渲染 H5 版）
+# 采集时间：2026-12-07，用 playwright devices["iPhone 12"] 实测
+# 说明：页面同时渲染 PC 与 H5 两套 DOM，H5 那套可见、PC 那套 0×0，
+#       所以断言一律以「可见元素」为准（bbox 宽高 > 0）。
+# ============================================================================
+site: home_h5
+url: http://127.0.0.1:3200/
+
+device:
+  name: iPhone 12
+  viewport: [390, 844]
+  visible_viewport_height: 664   # innerHeight 实测（设备仿真含地址栏）
+  dpr: 3
+
+layout:
+  # H5 不是 window 滚动，而是内部容器滚动
+  scroll_container:
+    hint: div.h-[calc(100vh-48px)].overflow-y-scroll
+    scroll_height: 7108
+    client_height: 614
+    window_scrolls: false
+  body_height: 664
+  no_horizontal_overflow: true
+
+top_bar:
+  login: {text: 登录, box: [29, 22], y: 14, x: 240}
+  register: {text: 注册, box: [29, 22], y: 14, x: 294}
+  h1: {text: 天津市建筑产业互联网平台, cls: sr-only, box: [1, 1]}
+  pc_nav_in_dom: false
+  floor_nav_in_dom: false
+  back_top_class_in_dom: false
+
+banner:
+  container_box: [390, 183]
+  image_natural: [1944, 912]
+  object_fit: cover
+  slides_unique: 2
+  slides_dom: 4          # 循环克隆，2 张图各 2 份
+  indicator: {text: "1 / 2", box: [46, 21], right: 12, bottom: 12}
+  dots: 0
+
+quick_actions:
+  count: 4
+  texts: [发布需求, 发布供给, 求购询价, 建造申报]
+  box_each: [50, 61]
+  same_row_y: 247
+  xs: [21, 120, 220, 319]
+
+metrics:
+  title: 智建生态 链通未来
+  count: 6
+  layout: two_columns      # 2 列 × 3 行
+  card_box: [119, 50]
+  items:
+    - {label: 平台入驻企业, value: "2,860", unit: 家}
+    - {label: 在架商品SKU, value: "12,400", unit: 个}
+    - {label: 入库劳务人员, value: "38,600", unit: 人}
+    - {label: 累计成交订单, value: "56,200", unit: 单}
+    - {label: 平台AI工具, value: "128", unit: 个}
+    - {label: 生态合作伙伴, value: "200", unit: "+"}
+
+floors:
+  supply:
+    title: 产业链供需对接
+    subtitle: 建材、机械、劳务、需求四大品类统一入口，资质核验、价格透明、履约可溯
+    groups: [建筑建材, 机械设备, 劳务用工, 产业需求]
+    tags: [建筑钢材, 水泥混凝土, 装饰装修材料, 塔式起重机, 智能设备, 土方机械,
+           劳务用工, 工程管理, 人机协同班组, 建筑建材需求, 机械设备需求, 劳务用工需求]
+    group_layout: stacked           # 4 个 article 纵向堆叠（PC 是 2×2）
+    stats:
+      - {label: 商品SKU总数, value: "12,400", unit: 个}
+      - {label: 累计成交订单, value: "56,200", unit: 单}
+      - {label: 平台供应商, value: "3,019", unit: 家}
+      - {label: 完成采购需求, value: "2,516", unit: 条}
+    featured:
+      layout: horizontal_snap      # 横向滑动，卡片 145 宽
+      card_box: [145, 200]
+      count: 5
+      items: [土建, 装饰装修, 智能设备, 专业设备, 起重机械]
+    more: {text: "查看全部↗", href: /supplyHall}
+  smart:
+    title: 智能建造
+    subtitle: 提供面向工程建设项目的全流程数字化服务，贯通AI工具、示范企业与项目场景
+    blocks: [AI数字工具集, 津筑云商示范企业, 优质项目推荐, 标准与新技术]
+    tools: [建筑学长AI, EVAI建筑大师, TransBIM]
+    metrics_count: 4
+    links:
+      - {text: 津筑云商示范企业, href: /merchant}
+      - {text: 中铁十八局集团, href: /merchant/detail/2403771235813801984}
+      - {text: 优质项目推荐, href: /keyProject}
+      - {text: 房建项目, href: "/keyProject?type=housing_construction"}
+      - {text: 标准与新技术, href: /intelligentConstruction/technologyProductMoreData}
+      - {text: 智能建造标准, href: "/intelligentConstruction#construction-standards"}
+    more: {text: "进入智能建造↗", href: /intelligentConstruction}
+  public:
+    title: 公共信息服务
+    entries:
+      - {text: 企业信息查询, href: /merchant}
+      - {text: 造价信息, href: /priceInfo}
+      - {text: 产业协会, href: /industryAssociation}
+      - {text: 政策法规, href: "/industryNews?tab=policy_information"}
+    entry_box: [174, 146]
+    entry_layout: two_columns
+    tender_rows: 5
+    tender_href_prefix: /invitationPitch/detail/10/
+    win_rows: 0                 # 中标区块只有标题，无条目
+    tender_more: {text: "更多 ›", href: "/invitationPitch?type=10&page=1"}
+    more: {text: "进入服务大厅↗", href: /invitationPitch}
+  finance:
+    title: 建筑金融服务
+    count: 8
+    layout: single_column
+    order: [支付担保, 履约担保, 农民工工资支付担保, 项目融资, 票据融资, 订单融资, 建筑工人意外险, 雇主责任险]
+    actions:
+      - {text: "立即体验→", href: /paymentGuarantee}
+      - {text: "查看详情→", href: /finance/detail/performance}
+      - {text: "查看详情→", href: /finance/detail/wage-guarantee}
+      - {text: "查看详情→", href: /finance/detail/project-financing}
+      - {text: "查看详情→", href: /finance/detail/bill-financing}
+      - {text: "查看详情→", href: /finance/detail/order-financing}
+      - {text: "查看详情→", href: /finance/detail/worker-accident}
+      - {text: "查看详情→", href: /finance/detail/employer-liability}
+    more: {text: "进入金融专区↗", href: /finance}
+  policy:
+    title: 产业政策
+    tabs: [产业政策, 行业动态, 政策解读, 会展活动]
+    tab_box: [58, 31]
+    tab_row_y: 5542
+    list_per_tab: {产业政策: 6, 行业动态: 6, 政策解读: 5, 会展活动: 4}
+    more_text: "更多政策↗"
+    more_text_last_tab: "更多活动↗"
+    more_href: "/industryNews?tab=policy_information"
+
+partners:
+  section_title: 友情链接
+  count: 10
+  logo_box: [178, 60]
+  grid: two_columns
+  alts: [天津市住房和城乡建设委员会, 天津市建筑设计研究院有限公司, 天津建工集团,
+         民航机场建设集团, 中国电建, 中国建筑第三工程局有限公司, 中铁十四局集团有限公司,
+         天津水泥设计院有限公司, 天津住宅集团, 天津大学建筑工程学院]
+
+footer:
+  height: 630
+  nav_texts: [供应大厅, 建筑金融, 产业政策, 智能建造, 入驻平台]
+  nav_tag: span            # 不是 a，点击无跳转
+  phone: 400-115-0629
+  phone_is_tel_link: false
+  qrcode_text: 官方公众号
+  icp: 津ICP备2023000582号-12
+  police: 津公网安备12011002025071号
+  copyright: 2025© 工人乐（天津）科技集团股份有限公司
+  padding_bottom: 24.96px
+  safe_area_reserved: false
+
+floating:
+  container: {right: 8, bottom: 140, width: 33, height: 193}
+  buttons:
+    - {label: 客服, aria: 在线客服, box: [33, 54]}
+    - {label: 意向, aria: 意向填报, box: [33, 54]}
+    - {label: 电话, aria: 咨询电话, box: [33, 54]}
+    - {label: "", aria: 返回顶部, box: [33, 25]}
+
+known_issues:
+  - id: BUG-H5-01
+    case: [H5-042]
+    status: closed_false_positive
+    desc: 2026-12-09 真机复核：中标信息是楼层第二个 tab，默认展示「投标信息推荐」；切到「中标信息公示」后 5 条数据、链接均正常。原用例未切 tab 直接读默认列表，属用例误判，非产品缺陷
+    decision: 用例已改为先切 tab 再断言并摘除 known_bug，缺陷单撤销
+  - id: BUG-H5-02
+    case: [H5-055, H5-056]
+    status: closed_false_positive
+    desc: 2026-12-09 复核：友情链接楼层是 10 个合作伙伴 logo 墙；页脚五组导航是手风琴，点分组展开子项，点子项同页跳转（实测“建筑建材”→ /supplyHall/search）
+    decision: 原用例把“友链”和“页脚五组”混为一谈、且要求页脚分组是 <a>，属用例误判；条目撤销，H5-055 改为 logo 墙断言，H5-056 改为展开+子项跳转断言
+  - id: BUG-H5-03
+    case: [H5-057]
+    desc: H5 页脚电话 400-115-0629 是纯文本 span，没有 tel 链接（非 a[href^=tel]），点击不唤起拨号
+    decision: 按需求写，用例 xfail(strict)
+  - id: BUG-H5-04
+    case: [H5-060]
+    desc: H5 悬浮条三项尺寸为 33×54（宽度 33 < 44），返回顶部 33×25；客服入口实测可正常唤起弹层（原记录作废）
+    decision: 仅对触摸区不足断言并 xfail(strict)，H5-061 客服/回顶按实际通过
+  - id: BUG-H5-05
+    case: [H5-059, H5-092]
+    desc: H5 页脚 padding-bottom 仅 24.96px，未预留 env(safe-area-inset-bottom)；iPhone 全面屏下最后一行可能被 Home 指示条压住
+    decision: 以 24.96px 实测写断言并 xfail(strict)，待前端补安全区
+  - id: BUG-H5-06
+    case: [H5-078]
+    kind: 风险备注
+    desc: H5 DOM 中 h1/楼层标题各有 2 份（PC 版与 H5 版同时挂载），其中 1 份 0×0 隐藏；可见 h1 唯一
+    decision: 归为框架层重复挂载技术债，用例断言可见标题唯一并 attach 隐藏副本，性能/SEO 影响由前端评估
+  - id: BUG-H5-07
+    case: [H5-093]
+    desc: viewport 为 width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no，禁止用户缩放（无障碍规范建议允许放大到 200%）
+    kind: 风险备注
+    decision: H5-093 只记录现状并通过（不因产品放开缩放而失败）；og 缺失并入 BUG-SEO-01
+  - id: BUG-SEO-01
+    note: 与 Web 端同源
+    case: [H5-077, H5-090]
+    desc: 首页 head 只有 title/keywords/description，无任何 og:* 标签，微信分享无自定义标题与缩略图
+    decision: 按需求写 og 断言并 xfail(strict)
+  - id: BUG-H5-08
+    case: [H5-014]
+    kind: 风险备注
+    desc: 求购询价弹层实测 249×322 居中浮层，非底部弹层也非独立页；字段完整可提交
+    decision: 归为设计形态口径，用例只 attach 弹层尺寸并放行，不判研发缺陷
+  - id: BUG-H5-09
+    case: [H5-079, H5-025]
+    desc: 供需品类标签高 27px、悬浮条宽 33px，均小于 44×44 触控规范；相邻标签间距不足
+    decision: 按规范写断言并 xfail(strict)
+  - id: BUG-H5-10
+    case: [H5-026]
+    status: closed_false_positive
+    desc: 2026-12-09 复核：productType=people 已唯一定位劳务用工一级类目，结果页均为建筑工人/班组数据；旧断言仅检查 URL 是否带 category1Id，属过度断言
+    decision: 用例改为验证类目态 + 劳务结果内容，条目撤销
+  - id: BUG-H5-11
+    case: [H5-038]
+    kind: 风险备注
+    desc: /priceInfo（价格信息）在移动端只渲染「请前往电脑端访问」，无任何业务内容
+    decision: 产品主动拦截属移动端支持范围口径，用例 attach 后放行，是否本期支持移动端待产品确认
+  - id: BUG-H5-14
+    case: [H5-087]
+    desc: 从详情页返回首页后内部滚动容器 scrollTop 归零，用户需重新下翻（返回不保位置）
+    decision: 断言「返回后位置差 <600px」并 xfail(strict)
+  - id: BUG-H5-15
+    case: [H5-071]
+    desc: 接口返回空数组时数据区只有空白，未展示「暂无数据」等空态文案
+    decision: 空态文案断言用命令式 pytest.xfail，其余健壮性断言必须通过
+  - id: BUG-H5-17
+    case: [H5-073]
+    desc: 图片 404 后仍有 img 渲染为破图，无占位底图（布局高度未塌陷）
+    decision: 布局断言通过，破图数量 >0 时命令式 pytest.xfail
+  - id: BUG-H5-19
+    case: [H5-076]
+    desc: 首屏最大图片 2765KB（Banner 1944×912 原图直出），超单图 200KB 基线；实测 LCP=509ms、CLS 达标，LCP 未超 2.5s
+    decision: CLS 必须通过；LCP 与单图体积分别判定，单图超基线时命令式 pytest.xfail（不再写“LCP 超标”）
+  - id: BUG-H5-20
+    case: [H5-080]
+    desc: 未捕获到任何埋点上报请求（品类/入口点击无事件上报，也可能由第三方 SDK 异步上报，需产品确认）
+    decision: 归为埋点方案口径风险；用例只观测并 attach，不判研发缺陷
+  - id: BUG-H5-21
+    case: [H5-074]
+    desc: 询价提交按钮无 loading/禁用态，连点 3 次向 /api/gw/trade-lead/submit 发出 3 次请求，存在重复建单风险
+    decision: 断言「请求数 ≤1」并 xfail(strict)
+  - id: BUG-H5-22
+    case: [H5-088]
+    desc: 断网后点击「更多政策」导致整页白屏，无「网络异常」提示，也无法返回首页
+    decision: 断言「无无限 loading + 页面不白屏」并 xfail(strict)
+
