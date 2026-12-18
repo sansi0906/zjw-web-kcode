@@ -3,11 +3,16 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any, cast
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 SITE_DIR = ROOT / "data" / "site"
+
+
+class RegistryError(RuntimeError):
+    """站点 YAML 与访问器约定不一致；错误信息必须带站点名与字段路径。"""
 
 
 @lru_cache(maxsize=8)
@@ -17,34 +22,61 @@ def load(name: str, reload: bool = False) -> dict:
     if not path.exists():
         raise FileNotFoundError(f"站点注册表不存在: {path}")
     with open(path, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        data = yaml.safe_load(f)
+    if not isinstance(data, dict):
+        raise RegistryError(f"站点注册表 {name} 顶层必须是对象，实际为 {type(data).__name__}")
+    return data
 
 
 def site(name: str = "home_web") -> dict:
     return load(name)
 
 
+def _path(data: dict, path: str, name: str) -> Any:
+    """按 a.b.c 读取嵌套键；缺失时抛带站点/字段的 RegistryError。"""
+    current = data
+    for key in path.split("."):
+        if not isinstance(current, dict) or key not in current:
+            raise RegistryError(f"站点注册表 {name} 缺少 {path}")
+        current = current[key]
+    return current
+
+
 def nav_items(name: str = "home_web") -> list[dict]:
-    return site(name)["header"]["nav"]
+    nav = _path(site(name), "header.nav", name)
+    if not isinstance(nav, list):
+        raise RegistryError(f"站点注册表 {name} 的 header.nav 必须是列表")
+    return nav
 
 
 def nav_texts(name: str = "home_web") -> list[str]:
-    return [i["text"] for i in nav_items(name)]
+    texts = []
+    for index, item in enumerate(nav_items(name)):
+        if not isinstance(item, dict) or "text" not in item:
+            raise RegistryError(f"站点注册表 {name} 缺少 header.nav[{index}].text")
+        texts.append(item["text"])
+    return texts
 
 
 def route(key: str, name: str = "home_web") -> str:
-    return site(name)["routes"][key]
+    return cast(str, _path(site(name), f"routes.{key}", name))
 
 
 def section(key: str, name: str = "home_web") -> dict:
-    for s in site(name)["sections"]:
-        if s["key"] == key:
+    sections = _path(site(name), "sections", name)
+    if not isinstance(sections, list):
+        raise RegistryError(f"站点注册表 {name} 的 sections 必须是列表")
+    for s in sections:
+        if isinstance(s, dict) and s.get("key") == key:
             return s
-    raise KeyError(f"未注册的版块: {key}")
+    raise RegistryError(f"站点注册表 {name} 未注册版块: {key}")
 
 
 def floor_items(name: str = "home_web") -> list[str]:
-    return site(name)["floor_nav"]["items"]
+    items = _path(site(name), "floor_nav.items", name)
+    if not isinstance(items, list):
+        raise RegistryError(f"站点注册表 {name} 的 floor_nav.items 必须是列表")
+    return items
 
 
 def known_issue(case_id: str, name: str = "home_web") -> dict | None:

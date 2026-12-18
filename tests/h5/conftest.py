@@ -7,10 +7,10 @@ from collections.abc import Callable
 import pytest
 from playwright.sync_api import Page
 
-from config.settings import settings
 from pages.base import BasePage
 from pages.components.h5 import H5Home
 from support.ui import settle
+from support.urls import absolute_url
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def open_h5(h5_page: Page):
         settle_ms: int = 3000,
     ) -> Page:
         h5_page.goto(
-            settings.base_url.rstrip("/") + path,
+            absolute_url(path),
             wait_until="load",
             timeout=timeout,
         )

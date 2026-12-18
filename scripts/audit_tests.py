@@ -21,8 +21,18 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 XLSX = ROOT / "testercase" / "智建网首页测试用例_Web+H5.xlsx"
 
+
+def _ui_case_re() -> re.Pattern[str]:
+    """复用 boards.py 的板块前缀，避免审计与 @case 的编号规则漂移。"""
+    sys.path.insert(0, str(ROOT))
+    from support.boards import BOARD_PREFIXES
+
+    prefixes = "|".join(BOARD_PREFIXES)
+    return re.compile(rf"^(?:(?:WEB|H5)-\d{{3}}|(?:{prefixes})-[WH]-\d{{3}})$")
+
+
 # 编号格式：首页 WEB-/H5-，新板块 前缀-W/H-（板块清单见 data/site/boards.yaml）
-CASE_RE = re.compile(r"^(?:(?:WEB|H5)-\d{3}|(?:SUP|IC|PRC|FIN|POL|ASN|ACH)-[WH]-\d{3})$")
+CASE_RE = _ui_case_re()
 HARDCODED_URL = re.compile(r"http://\d+\.\d+\.\d+\.\d+:\d+")
 EXTERNAL_URL = re.compile(r"https?://(?!\d+\.\d+\.\d+\.\d+)[a-zA-Z0-9.-]+\.(?:cn|com|net|org)")
 # 内置的、允许直接引用的全大写名（避免误报）

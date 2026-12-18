@@ -7,9 +7,9 @@ from collections.abc import Callable
 import pytest
 from playwright.sync_api import Page
 
-from config.settings import settings
 from pages.base import BasePage
 from support.ui import settle
+from support.urls import absolute_url
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def open_web(page: Page):
     ) -> Page:
         page.set_viewport_size({"width": 1920, "height": 1080})
         page.goto(
-            settings.base_url.rstrip("/") + path,
+            absolute_url(path),
             wait_until="domcontentloaded",
             timeout=timeout,
         )

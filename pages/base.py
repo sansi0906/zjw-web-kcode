@@ -13,12 +13,11 @@ from __future__ import annotations
 import time
 from pathlib import Path
 from typing import Any, Literal, cast
-from urllib.parse import urljoin
 
 from playwright.sync_api import Locator, Page
 
-from config.settings import settings
 from support.ui import settle
+from support.urls import absolute_url
 
 
 class PageContext:
@@ -51,10 +50,7 @@ class BasePage(PageContext):
         timeout: int = 30000,
     ) -> "BasePage":
         route = path or self.route or "/"
-        url = route if route.startswith(("http://", "https://")) else urljoin(
-            settings.base_url, route.lstrip("/")
-        )
-        self.page.goto(url, wait_until=wait_until, timeout=timeout)
+        self.page.goto(absolute_url(route), wait_until=wait_until, timeout=timeout)
         self.wait_for_load(timeout=timeout)
         return self
 

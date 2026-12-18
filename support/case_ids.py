@@ -15,8 +15,12 @@ from pathlib import Path
 
 import allure
 
+from support.boards import BOARD_PREFIXES
+
+_BOARD_PREFIX_PATTERN = "|".join(BOARD_PREFIXES)
+
 CASE_ID_RE = re.compile(
-    r"(?:WEB|H5)-\d{3}|(?:SUP|IC|PRC|FIN|POL|ASN|ACH)-[WH]-\d{3}|"
+    rf"(?:WEB|H5)-\d{{3}}|(?:{_BOARD_PREFIX_PATTERN})-[WH]-\d{{3}}|"
     r"(?:PERM|PUB|SEC)-\d{3}"
 )
 
