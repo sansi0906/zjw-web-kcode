@@ -210,10 +210,10 @@ def run_tests(
         cmd.append("--headless")
     if parallel > 1:
         print(
-            "提示: --parallel/-n 依赖 pytest-xdist；当前存在 module 级 shared_page/home_page_shared "
-            "等有状态用例，并行可能 flaky，建议仅对隔离用例集使用。"
+            "提示: --parallel/-n 依赖 pytest-xdist；将自动追加 -m \"not serial\"，"
+            "跳过 shared_page 等有状态用例，避免并行 flaky。"
         )
-        cmd.extend(["-n", str(parallel)])
+        cmd.extend(["-m", "not serial", "-n", str(parallel)])
     if platform:
         cmd.extend(["--platform", platform])
     if device_name:

@@ -71,6 +71,16 @@ class BasePage(PageContext):
         assert text, "页面已打开但正文为空（疑似白屏）"
         return self
 
+    def is_not_found_page(self) -> bool:
+        """判断当前页是否 404/未找到；由调用方决定 skip 还是断言失败。"""
+        markers = ("404", "page not found", "页面不存在", "页面未找到", "找不到页面")
+        try:
+            title = (self.page.title() or "").lower()
+            body = self.page.locator("body").inner_text(timeout=3000)[:2000].lower()
+        except Exception:
+            return False
+        return any(marker in title or marker in body for marker in markers)
+
 
 class BaseComponent(PageContext):
     """组件级基类：组件没有独立 URL，open() 不属于这一层。"""

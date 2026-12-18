@@ -27,24 +27,25 @@
 - 新增/修改代码禁止再写固定 `wait_for_timeout`；优先 `expect` / `wait_for_url` / `wait_for_load_state` / `wait_for_function`，页面稳定统一用 `support.ui.settle`；点击后等接口回填用 `settle_network`。
 - 现存固定等待只保留在 `support/ui.py` 的轮询实现、轮播按设计时长验证、管理端“最后兜底”三处；新增请说明理由，不要批量复制。
 - 轮询间隔（如翻页后比对列表文本）属于显式轮询循环，不算硬等待兜底。
-- 已知破损图白名单：`data/test_data.yaml.ui_quality.default.broken_images.allow_src_substrings`（子串匹配 src），由 `utils/ui_quality` 读取；新增已知破损图优先配置而非硬编码。
+- 已知破损图白名单：`data/test_data.yaml.ui_quality.default.broken_images.allow_src_substrings`（子串匹配 src）；当前仓库没有独立的 UI 质量模块，相关质量检查在 `tests/web/test_web_quality.py`，新增检查请直接在该用例或 `support/` 中实现。
 - 导航完整性断言：导航文本从 `data/test_data.yaml.navigation.home_page.nav_links` 读取（站点配置驱动）；页面组件可显式覆盖预期文本。
 
 ## 数据与防漂移
 - 集中数据：`data/test_data.yaml`（含 `schema_version`）。易变站点文案使用 `min_visible` / `optional` / `scroll_into_view`。
-- 字体检查优先复用 `utils/font_assert.run_font_check` + YAML；新增页面字体项按 `font_tests.<page>` 扩展。
-- UI 质量检查优先复用 `utils/ui_quality` + `data/test_data.yaml.ui_quality`（`default` + 页面覆盖）：控制台已知错误白名单/xfail、图片 alt 阈值、占位文案白名单、轮播箭头/返回顶部等已知缺陷条件均配置驱动；新增页面检查时优先配置 `page_key` 覆盖而非硬编码。
+- 字体检查在 `tests/web/test_web_quality.py::test_font_family`，通过 `PlatformMetrics` 读取 computed style；`data/test_data.yaml.font_tests` 目前仅做结构校验，尚未接入断言，新增页面字体项必须同时补测试。
+- UI 质量检查集中在 `tests/web/test_web_quality.py`（控制台、静态资源、字体、DPR 等）；`data/test_data.yaml.ui_quality` 是保留配置，当前没有独立消费模块。新增检查请直接落该测试文件或 `support/`，配置驱动时同步补消费代码。
 - `support.test_data.load_test_data()` 启动时做结构校验；CI 以 `scripts/precheck.py` 为准。
 
 ## 并行/隔离与 H5 规范
 - function-scope `page` 为默认隔离路径；`shared_page` 为 module-scope，仅用于 `serial`/共享页快速遍历。
-- H5 用例优先使用 `h5_page` / `h5_*_page` fixture（强制移动端设备仿真）并标记 `@pytest.mark.h5`；`h5` 测试可通过 `-m h5` 单独收集/执行。`test_homepage_h5_fonts.py` 当前为 `serial` 且内部设置 viewport，后续新增 H5 功能用例优先复用统一 fixture。
+- H5 用例优先使用 `h5_page` / `h5_*_page` fixture（强制移动端设备仿真）并标记 `@pytest.mark.h5`；`h5` 测试可通过 `-m h5` 单独收集/执行。
 - 元素定位需兼容 PC/H5 双套 DOM：优先使用 `support.ui.first_visible()` 或组件封装的可见元素方法，避免 `locator(...).first` 命中隐藏节点；H5 搜索/入口等控件需在可见节点上操作。
-- 路由门禁：页面对象可实现 `is_not_found_page()` 保护（404/Nuxt 未找到页）并 `pytest.skip`，基类通用用例也会对 404 做前提跳过；路由下线/未上线应作为“前提不满足”处理，不误报为元素缺陷。
+- 路由门禁：`BasePage.is_not_found_page()` 提供 404/未找到判定；`tests/web/conftest.py:open_web` 与 `tests/h5/conftest.py:open_h5` 已在 goto 后统一 `pytest.skip`。新增页面打开入口必须复用这两个夹具，或自行调用该方法；路由下线/未上线按“前提不满足”处理，不误报为元素缺陷。
+- 站点路由静态校验：`python scripts/check_site_routes.py --strict` 校验 `data/site/*.yaml` 是否有页面对象/测试引用并检查 404 保护；已接入 `scripts/precheck.py`。
 
 ## 可观测性与报告分层
 - Allure：`reports/allure-results/`；`environment.properties` 含环境/浏览器/平台/视口/`xdist_workers`/`marker_expr`。
-- 失败附件：截图 + 失败时 URL；字体断言失败附 `font_diagnostics` JSON（`utils/font_assert.py`）。
+- 失败附件：截图 + 失败时 URL；字体检查失败使用 pytest 断言信息与截图，不再引用不存在的 `font_diagnostics` 模块。
 - 报告/BUG 清单分层（`run_tests.py`）：`failed/broken` 为失败，`skipped` 区分 **已知缺陷(xfail)** 与 **前提/环境跳过**（404 路由未上线、移动端专属、页面不要求导航高亮/映射、无数据/无分页等）。
 - 对象分层：`pages/base.py` 的 `BasePage` 管 open/wait_for_load/整页校验，`BaseComponent` 管 root/box/组件校验；`pages/home_page.py` 只做首页聚合。组件不要继承 `BasePage`，组件没有独立 URL。
 - 路由可用性矩阵：`python -c "from support.bug_list import generate_route_matrix; generate_route_matrix('reports')"` 生成 `reports/route_availability_matrix.md`；矩阵直接读 `data/site/*.yaml` 的 `route` / `base_path` / `url`，不再扫描 `pages/*_page.py`。

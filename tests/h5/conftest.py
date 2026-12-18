@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Page
 
 from config.settings import settings
+from pages.base import BasePage
 from pages.components.h5 import H5Home
 from support.ui import settle
 
@@ -34,6 +35,8 @@ def open_h5(h5_page: Page):
             wait_until="load",
             timeout=timeout,
         )
+        if BasePage(h5_page).is_not_found_page():
+            pytest.skip(f"路由不可用（404/未找到）: {path or '/'}")
         if selector:
             h5_page.wait_for_selector(selector, state="visible", timeout=25000)
         if wait:

@@ -8,6 +8,7 @@ import pytest
 from playwright.sync_api import Page
 
 from config.settings import settings
+from pages.base import BasePage
 from support.ui import settle
 
 
@@ -33,6 +34,8 @@ def open_web(page: Page):
             wait_until="domcontentloaded",
             timeout=timeout,
         )
+        if BasePage(page).is_not_found_page():
+            pytest.skip(f"路由不可用（404/未找到）: {path or '/'}")
         if selector:
             page.wait_for_selector(selector, state="visible", timeout=25000)
         if wait:

@@ -96,9 +96,9 @@ def pytest_configure(config: pytest.Config) -> None:
 
     if getattr(config.option, "numprocesses", None) not in (None, 0, 1):
         if not config.option.markexpr:
-            print(
-                "\n[警告] 检测到 pytest-xdist 并行执行且未指定 -m。"
-                "存在 serial 共享页面/有状态用例，建议使用: pytest -n auto -m \"not serial\"\n"
+            raise pytest.UsageError(
+                "检测到 pytest-xdist 并行执行但未指定 -m。"
+                "存在 serial 共享页面/有状态用例，请使用: pytest -n auto -m \"not serial\""
             )
 
     env_file = Path(settings.reports_dir) / "allure-results" / "environment.properties"
@@ -196,8 +196,9 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
         allure.dynamic.description(item.function.__doc__)
 
 
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """登记缺陷转 xfail(strict) 并挂载用例编号。"""
+    """登记缺陷转 xfail(strict) 并挂载用例编号；最后拦截 serial + xdist 混跑。"""
     for item in items:
         kb = item.get_closest_marker("known_bug")
         if not kb:
@@ -208,6 +209,16 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         if not item.get_closest_marker("xfail"):
             item.add_marker(
                 pytest.mark.xfail(strict=True, reason=f"{bug} {reason}".strip(), run=True)
+            )
+
+    numproc = getattr(config.option, "numprocesses", None)
+    if numproc not in (None, 0, 1):
+        serial_items = [item.nodeid for item in items if item.get_closest_marker("serial")]
+        if serial_items:
+            raise pytest.UsageError(
+                "检测到 serial 用例混入 xdist 并行执行，已中止。"
+                "请使用 -m \"not serial\"，或去掉 -n 改为串行。"
+                f" 示例: {serial_items[:3]}"
             )
 
     try:

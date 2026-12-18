@@ -87,6 +87,9 @@ python -m pytest -m serial -q
 # 隔离用例并行；有状态用例必须排除
 python -m pytest -n auto -m "not serial" -q
 
+# 静态校验站点路由是否有页面对象/测试引用及 404 保护
+python scripts/check_site_routes.py --strict
+
 # 完整运行并生成 Allure + 自定义 HTML + BUG 清单
 python run_tests.py --tester "张三" --remark "回归"
 
