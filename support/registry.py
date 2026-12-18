@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import yaml
 
@@ -44,22 +44,26 @@ def _path(data: dict, path: str, name: str) -> Any:
 
 def nav_items(name: str = "home_web") -> list[dict]:
     nav = _path(site(name), "header.nav", name)
-    if not isinstance(nav, list):
-        raise RegistryError(f"站点注册表 {name} 的 header.nav 必须是列表")
+    if not isinstance(nav, list) or any(not isinstance(item, dict) for item in nav):
+        raise RegistryError(f"站点注册表 {name} 的 header.nav 必须是对象列表")
     return nav
 
 
 def nav_texts(name: str = "home_web") -> list[str]:
     texts = []
     for index, item in enumerate(nav_items(name)):
-        if not isinstance(item, dict) or "text" not in item:
+        text = item.get("text")
+        if not isinstance(text, str):
             raise RegistryError(f"站点注册表 {name} 缺少 header.nav[{index}].text")
-        texts.append(item["text"])
+        texts.append(text)
     return texts
 
 
 def route(key: str, name: str = "home_web") -> str:
-    return cast(str, _path(site(name), f"routes.{key}", name))
+    value = _path(site(name), f"routes.{key}", name)
+    if not isinstance(value, str):
+        raise RegistryError(f"站点注册表 {name} 的 routes.{key} 必须是字符串")
+    return value
 
 
 def section(key: str, name: str = "home_web") -> dict:
@@ -74,8 +78,8 @@ def section(key: str, name: str = "home_web") -> dict:
 
 def floor_items(name: str = "home_web") -> list[str]:
     items = _path(site(name), "floor_nav.items", name)
-    if not isinstance(items, list):
-        raise RegistryError(f"站点注册表 {name} 的 floor_nav.items 必须是列表")
+    if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
+        raise RegistryError(f"站点注册表 {name} 的 floor_nav.items 必须是字符串列表")
     return items
 
 
