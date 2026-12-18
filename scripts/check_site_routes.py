@@ -130,7 +130,7 @@ def main() -> int:
     args = parser.parse_args()
 
     rows, gaps = check(args.require_guard)
-    print(f"{'站点':28} {'页面':4} {'测试':4} {'路由':4} {'404':4} 路由")
+    print(f"{'站点':28} {'页面':4} {'测试':4} {'路由':4} {'404入口':6} 路由")
     print("-" * 100)
     for row in rows:
         print(

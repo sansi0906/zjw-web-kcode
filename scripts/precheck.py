@@ -21,7 +21,7 @@ def main():
     args = ap.parse_args()
     rc = 0
     rc |= run([sys.executable, "scripts/validate_test_data.py"], "validate_test_data")
-    rc |= run([sys.executable, "scripts/check_site_routes.py", "--strict"], "site-routes")
+    rc |= run([sys.executable, "scripts/check_site_routes.py", "--strict", "--require-guard"], "site-routes")
     rc |= run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:rerunfailures"], "collect-only")
     if not args.quick:
         rc |= run([sys.executable, "-m", "compileall", "-q", "tests", "pages", "support", "scripts", "config"], "compileall")

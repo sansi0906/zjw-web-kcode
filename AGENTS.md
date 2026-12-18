@@ -41,7 +41,7 @@
 - H5 用例优先使用 `h5_page` / `h5_*_page` fixture（强制移动端设备仿真）并标记 `@pytest.mark.h5`；`h5` 测试可通过 `-m h5` 单独收集/执行。
 - 元素定位需兼容 PC/H5 双套 DOM：优先使用 `support.ui.first_visible()` 或组件封装的可见元素方法，避免 `locator(...).first` 命中隐藏节点；H5 搜索/入口等控件需在可见节点上操作。
 - 路由门禁：`BasePage.is_not_found_page()` 提供 404/未找到判定；`tests/web/conftest.py:open_web` 与 `tests/h5/conftest.py:open_h5` 已在 goto 后统一 `pytest.skip`。新增页面打开入口必须复用这两个夹具，或自行调用该方法；路由下线/未上线按“前提不满足”处理，不误报为元素缺陷。
-- 站点路由静态校验：`python scripts/check_site_routes.py --strict` 校验 `data/site/*.yaml` 是否有页面对象/测试引用并检查 404 保护；已接入 `scripts/precheck.py`。
+- 站点路由静态校验：`python scripts/check_site_routes.py --strict --require-guard` 校验 `data/site/*.yaml` 是否有页面对象/测试引用并检查 404 保护；已接入 `scripts/precheck.py`。
 
 ## 可观测性与报告分层
 - Allure：`reports/allure-results/`；`environment.properties` 含环境/浏览器/平台/视口/`xdist_workers`/`marker_expr`。
