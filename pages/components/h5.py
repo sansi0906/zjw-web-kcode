@@ -96,6 +96,18 @@ class H5Home(BaseComponent):
                return {found: true, scrollTop: el.scrollTop, max: el.scrollHeight - el.clientHeight};}"""
         )
 
+    def scroll_until_bottom(self, max_steps: int = 16) -> dict:
+        """分段触底，直到内部滚动容器到底；避免各测试复制同一循环。"""
+        state = self.scroll_bottom()
+        for _ in range(max_steps):
+            state = self.scroll_bottom()
+            if not state.get("found"):
+                return state
+            if state["scrollTop"] >= state["max"] - 4:
+                return state
+            settle(self.page, timeout=500)
+        return state
+
     # ---------------- 顶部区 ----------------
     def top_bar(self) -> dict:
         return self.page.evaluate(

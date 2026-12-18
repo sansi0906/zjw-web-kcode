@@ -10,13 +10,14 @@ from playwright.sync_api import Page
 from pages.base import BasePage
 from support.ui import settle
 from support.urls import absolute_url
+from tests.fixtures.browser import desktop_viewport
 
 
 @pytest.fixture
-def open_web(page: Page):
+def open_web(page: Page, request: pytest.FixtureRequest):
     """返回 open_web(path, selector=..., wait=...) -> Page 的页面打开器。
 
-    - 统一 1920×1080；
+    - 视口默认取 settings，支持 --viewport-width/--viewport-height 覆盖；
     - 默认等 domcontentloaded，不等待所有图片/埋点；
     - selector 可见后再 settle，业务就绪条件通过 wait 回调补充。
     """
@@ -28,7 +29,7 @@ def open_web(page: Page):
         wait: Callable[[Page], object] | None = None,
         timeout: int = 45000,
     ) -> Page:
-        page.set_viewport_size({"width": 1920, "height": 1080})
+        page.set_viewport_size(desktop_viewport(request))
         page.goto(
             absolute_url(path),
             wait_until="domcontentloaded",

@@ -195,6 +195,11 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     if hasattr(item, "function") and item.function.__doc__:
         allure.dynamic.description(item.function.__doc__)
 
+    kb = item.get_closest_marker("known_bug")
+    if kb:
+        bug = kb.args[0] if kb.args else "UNMAPPED"
+        allure.dynamic.label("bug_id", str(bug))
+
 
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -253,4 +258,11 @@ def pytest_terminal_summary(
     print(f"Allure 结果目录: {settings.reports_dir}/allure-results")
     print(f"截图目录: {settings.screenshots_dir}")
     print(f"日志目录: {settings.logs_dir}")
+    missing = getattr(config, "_zjw_case_id_missing", None)
+    if missing:
+        preview = "\n  ".join(missing[:10])
+        print(f"警告: {len(missing)} 个用例未挂编号，前 10 条:\n  {preview}")
+    case_id_error = getattr(config, "_zjw_case_id_error", None)
+    if case_id_error:
+        print(f"警告: 用例编号挂载异常: {case_id_error}")
     print("=" * 60)

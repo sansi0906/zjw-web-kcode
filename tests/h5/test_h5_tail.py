@@ -2,7 +2,7 @@
 """H5-055 ~ H5-062 友情链接 / 页脚 / 悬浮工具，以及 084、085 双端一致性（共 10 条）"""
 from __future__ import annotations
 
-from support.ui import settle, settle_network
+from support.ui import settle, settle_network, wait_until
 
 import allure
 import pytest
@@ -16,9 +16,7 @@ MODULE = "H5页脚与悬浮"
 
 
 def _to_bottom(h5) -> None:
-    for _ in range(16):
-        h5.scroll_bottom()
-        settle(h5.page)
+    h5.scroll_until_bottom()
 
 
 @allure.story(MODULE)
@@ -26,6 +24,11 @@ def _to_bottom(h5) -> None:
 @case("H5-055", module=MODULE, layer="spec")
 def test_h5_partners(h5) -> None:
     _to_bottom(h5)
+    wait_until(
+        lambda: all(im["complete"] for im in h5.partners()["imgs"]),
+        timeout=5000,
+        desc="友链 logo 未加载完成",
+    )
     data = h5.partners()
     assert data["found"], "未找到友情链接楼层"
     assert "友情链接" in h5.page.locator("section", has_text="友情链接").first.inner_text()
@@ -203,40 +206,32 @@ def test_h5_floating_no_overlap(h5) -> None:
 @allure.story(MODULE)
 @allure.title("H5-084 六楼层标题与 PC 一致")
 @case("H5-084", module=MODULE, layer="spec")
-def test_h5_floors_match_pc(h5, browser) -> None:
+def test_h5_floors_match_pc(h5, desktop_page) -> None:
     titles = ["供需对接", "智能建造", "公共信息", "建筑金融", "产业政策", "友情链接"]
     h5_text = h5.texts(titles)
     missing = [t for t, n in h5_text.items() if n == 0]
     assert not missing, f"H5 缺少楼层标题: {missing}"
 
-    pc = browser.new_page(viewport={"width": 1440, "height": 900})
-    try:
-        pc.goto(settings.base_url, wait_until="load", timeout=60000)
-        settle_network(pc)
-        pc_text = pc.evaluate(
-            """() => document.body.innerText""",
-        )
-        for t in titles:
-            assert t in pc_text, f"PC 端缺楼层标题「{t}」"
-    finally:
-        pc.close()
+    pc = desktop_page
+    pc.goto(settings.base_url, wait_until="load", timeout=60000)
+    settle_network(pc)
+    pc_text = pc.evaluate("""() => document.body.innerText""")
+    for t in titles:
+        assert t in pc_text, f"PC 端缺楼层标题「{t}」"
 
 
 @allure.story(MODULE)
 @allure.title("H5-085 页脚关键信息与 PC 一致")
 @case("H5-085", module=MODULE, layer="spec")
-def test_h5_footer_match_pc(h5, browser) -> None:
+def test_h5_footer_match_pc(h5, desktop_page) -> None:
     _to_bottom(h5)
     h5_text = h5.footer()["text"]
 
-    pc = browser.new_page(viewport={"width": 1440, "height": 900})
-    try:
-        pc.goto(settings.base_url, wait_until="load", timeout=60000)
-        settle_network(pc)
-        pc_text = pc.evaluate("""() => [...document.querySelectorAll('footer')]
-              .filter(e => e.getBoundingClientRect().width > 0)[0].innerText""")
-    finally:
-        pc.close()
+    pc = desktop_page
+    pc.goto(settings.base_url, wait_until="load", timeout=60000)
+    settle_network(pc)
+    pc_text = pc.evaluate("""() => [...document.querySelectorAll('footer')]
+          .filter(e => e.getBoundingClientRect().width > 0)[0].innerText""")
 
     tokens = ["天津市建筑产业互联网平台", "400-115-0629", "津ICP备", "公网安备", "工人乐"]
     diff = [t for t in tokens if (t in h5_text) != (t in pc_text)]

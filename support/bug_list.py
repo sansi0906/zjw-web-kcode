@@ -11,8 +11,14 @@ import yaml
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(__file__))
 
-def _classify_skip(status_details: dict) -> str:
-    """区分 xfail(已知缺陷) 与 前提/环境跳过。"""
+def _classify_skip(status_details: dict, labels: dict | None = None) -> str:
+    """区分 xfail(已知缺陷) 与 前提/环境跳过。
+
+    优先读 Allure 的 bug_id 标签；旧结果没有该标签时，继续兼容
+    Allure 给 xfail 加上的 "XFAIL ..." 前缀。
+    """
+    if (labels or {}).get("bug_id"):
+        return "xfail"
     msg = ((status_details or {}).get("message") or "")
     if "XFAIL" in msg or msg.startswith("XFailed") or "pytest.xfail" in msg or "reason: 已知缺陷" in msg:
         return "xfail"
@@ -126,7 +132,7 @@ def generate_bug_list(run_dir: str, tester: str = "", remark: str = "") -> str:
                 failed_tests.append(base)
             elif status == "skipped":
                 skipped += 1
-                kind = _classify_skip(details)
+                kind = _classify_skip(details, base["labels"])
                 if kind == "xfail":
                     xfail_count += 1
                     xfail_tests.append(base)

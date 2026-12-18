@@ -28,6 +28,7 @@ from tests.fixtures.auth import (  # noqa: E402,F401
 from tests.fixtures.browser import (  # noqa: E402,F401
     browser,
     console_errors,
+    desktop_page,
     h5_page,
     page,
     shared_page,

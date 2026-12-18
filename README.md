@@ -16,11 +16,11 @@ zjw-web-kcode/
 ├── tests/
 │   ├── conftest.py              # 只做装配：注册 fixtures 与 hooks
 │   ├── fixtures/
-│   │   ├── browser.py           # browser/page/h5_page/shared_page
+│   │   ├── browser.py           # browser/page/h5_page/desktop_page/shared_page
 │   │   ├── auth.py              # PC/H5/角色登录态
 │   │   └── data.py              # factory
 │   ├── hooks.py                 # 命令行参数、Allure 环境、用例编号、截图、汇总
-│   ├── unit/                    # 纯逻辑单测（case_ids/data_factory/settings/ui/contract/content/bug_list）
+│   ├── unit/                    # 纯逻辑单测（case_ids/registry/data_factory/settings/ui/contract/content/bug_list）
 │   ├── api/                     # 接口契约与公开边界
 │   ├── web/                     # Web 端用例
 │   ├── h5/                      # H5 端用例

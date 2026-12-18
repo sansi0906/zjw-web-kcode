@@ -16,7 +16,6 @@ from support.ui import settle, settle_network
 import pytest
 import allure
 
-from config.settings import settings
 from pages.components.h5_intelligent_construction import H5ICPage
 from support import registry
 from support.case_ids import case
@@ -32,14 +31,10 @@ def cfg() -> dict:
     return registry.site(SITE)
 
 
-def base() -> str:
-    return settings.base_url.rstrip("/")
-
-
 @pytest.fixture
-def ic(h5_page) -> H5ICPage:
-    h5_page.goto(base() + cfg()["route"], wait_until="domcontentloaded", timeout=45000)
-    return H5ICPage(h5_page, SITE).ready()
+def ic(open_h5) -> H5ICPage:
+    page = open_h5(cfg()["route"], settle_ms=0)
+    return H5ICPage(page, SITE).ready()
 
 
 @allure.story(MODULE)
@@ -198,12 +193,15 @@ def test_footer(ic) -> None:
 @allure.story(MODULE)
 @allure.title("IC-H-017 页面无 JS 运行时报错")
 @case("IC-H-017", module=MODULE, layer="resilience")
-def test_no_js_error(h5_page) -> None:
+def test_no_js_error(open_h5) -> None:
     errors: list[str] = []
-    h5_page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    h5_page.on("pageerror", lambda e: errors.append(str(e)))
-    h5_page.goto(base() + cfg()["route"], wait_until="domcontentloaded", timeout=45000)
-    settle_network(h5_page)
+
+    def attach(page) -> None:
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+    page = open_h5(cfg()["route"], settle_ms=0, before_navigate=attach)
+    settle_network(page)
     fatal = [e for e in errors if any(k in e for k in
              ("Uncaught", "Cannot read", "is not a function", "undefined is not"))]
     assert not fatal, f"存在 JS 运行时报错：{fatal[:3]}"

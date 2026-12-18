@@ -29,5 +29,10 @@ def test_classify_xfail_message() -> None:
     assert _classify_skip({"message": "XFAIL BUG-024 注册页存在两个同名企业信息分组"}) == "xfail"
 
 
+def test_classify_xfail_by_bug_id_label() -> None:
+    # 新结果带 bug_id 标签，不依赖 message 前缀，避免 Allure 版本差异导致误判。
+    assert _classify_skip({"message": ""}, {"bug_id": "BUG-024"}) == "xfail"
+
+
 def test_classify_precondition_skip() -> None:
     assert _classify_skip({"message": "Skip: 未配置 TEST_ACCOUNT"}) == "precondition"

@@ -16,6 +16,7 @@ from typing import Any, Literal, cast
 
 from playwright.sync_api import Locator, Page
 
+from config.settings import settings
 from support.ui import settle
 from support.urls import absolute_url
 
@@ -29,9 +30,9 @@ class PageContext:
         self.site = site
 
     def screenshot(self, name: str, *, full_page: bool = False) -> str:
-        """保存截图到 reports/screenshots，返回绝对路径。"""
+        """保存截图到配置的 screenshots 目录，返回绝对路径。"""
         safe = "".join(ch if ch.isalnum() or ch in "-_." else "_" for ch in name)
-        path = Path("reports") / "screenshots" / f"{safe}_{int(time.time() * 1000)}.png"
+        path = Path(settings.screenshots_dir) / f"{safe}_{int(time.time() * 1000)}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         self.page.screenshot(path=str(path), full_page=full_page)
         return str(path.resolve())

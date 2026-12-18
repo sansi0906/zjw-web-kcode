@@ -82,24 +82,21 @@ def test_h5_metrics_format(h5) -> None:
 @allure.story(MODULE)
 @allure.title("H5-020 指标与 PC 端一致")
 @case("H5-020", module=MODULE, layer="code")
-def test_h5_metrics_match_pc(h5) -> None:
+def test_h5_metrics_match_pc(h5, desktop_page) -> None:
     mobile = _parse(h5.metrics()["items"])
     assert len(mobile) == 6, f"H5 指标项数不对: {mobile}"
 
-    pc_page = h5.page.context.browser.new_page(viewport={"width": 1920, "height": 1080})
-    try:
-        pc_page.goto(settings.base_url, wait_until="load", timeout=60000)
-        settle_network(pc_page)
-        pc = pc_page.evaluate(
-            """() => {const sec = [...document.querySelectorAll('.platform-section')][0];
-                if (!sec) return [];
-                return [...sec.querySelectorAll('.metric-card, .platform-metric, div')]
-                  .filter(e => /平台入驻企业|在架商品SKU|入库劳务人员|累计成交订单|平台AI工具|生态合作伙伴/.test(e.innerText || '')
-                      && (e.innerText || '').length < 40)
-                  .map(e => (e.innerText || '').replace(/\\n+/g, '|'));}"""
-        )
-    finally:
-        pc_page.close()
+    pc_page = desktop_page
+    pc_page.goto(settings.base_url, wait_until="load", timeout=60000)
+    settle_network(pc_page)
+    pc = pc_page.evaluate(
+        """() => {const sec = [...document.querySelectorAll('.platform-section')][0];
+            if (!sec) return [];
+            return [...sec.querySelectorAll('.metric-card, .platform-metric, div')]
+              .filter(e => /平台入驻企业|在架商品SKU|入库劳务人员|累计成交订单|平台AI工具|生态合作伙伴/.test(e.innerText || '')
+                  && (e.innerText || '').length < 40)
+              .map(e => (e.innerText || '').replace(/\\n+/g, '|'));}"""
+    )
 
     pc_pairs = []
     for t in pc:

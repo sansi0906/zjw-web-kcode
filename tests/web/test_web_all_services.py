@@ -37,7 +37,7 @@ MODULE = "全部服务"
 
 @pytest.fixture
 def svc(page):
-    page.set_viewport_size({"width": 1920, "height": 1080})
+    # 视口由 page fixture 按 CLI/settings 统一设置，避免这里再次写死 1920。
     page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
     page.wait_for_selector("nav.service-nav", timeout=20000)
     settle_network(page)

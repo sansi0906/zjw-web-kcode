@@ -11,7 +11,7 @@ WEB-210 ~ WEB-215 响应式与断点 / 资源加载 / 视觉一致性（6 条）
 from __future__ import annotations
 
 from support.ui import settle, settle_network
-from tests.fixtures.browser import h5_device_kwargs
+from tests.fixtures.browser import desktop_viewport, h5_device_kwargs
 
 import pytest
 
@@ -36,20 +36,10 @@ def _ignore(text: str) -> bool:
     return any(k in low for k in NOISE)
 
 
-def _configured_viewport(request: pytest.FixtureRequest) -> dict[str, int]:
-    """桌面视口优先取 CLI，其次取 settings，避免用例各写一套。"""
-    width = request.config.getoption("--viewport-width")
-    height = request.config.getoption("--viewport-height")
-    return {
-        "width": width if isinstance(width, int) else settings.viewport_width,
-        "height": height if isinstance(height, int) else settings.viewport_height,
-    }
-
-
 @pytest.fixture
 def fresh(browser, request: pytest.FixtureRequest):
     """独立页面（不走 conftest.page，便于在导航前挂监听）"""
-    page = browser.new_page(viewport=_configured_viewport(request))
+    page = browser.new_page(viewport=desktop_viewport(request))
     yield page
     page.close()
 
@@ -210,7 +200,7 @@ def test_mobile_viewport_desktop_ua(browser) -> None:
 @allure.title("WEB-215 PC 与 H5 关键数据一致")
 @case("WEB-215", module=MODULE, layer="code")
 def test_pc_h5_data_consistency(browser, request: pytest.FixtureRequest) -> None:
-    pc = browser.new_page(viewport=_configured_viewport(request))
+    pc = browser.new_page(viewport=desktop_viewport(request))
     h5 = browser.new_page(**h5_device_kwargs(request))
     try:
         pc.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)

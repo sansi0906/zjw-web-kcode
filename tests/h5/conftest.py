@@ -19,7 +19,7 @@ def open_h5(h5_page: Page):
 
     与 tests/web/conftest.py:open_web 对齐：统一拼接站点地址、等待 DOM、
     等待关键选择器，并按需 settle。页面对象自己还有 ready() 时传 settle_ms=0，
-    避免重复等待。
+    避免重复等待。before_navigate 用于在 goto 前挂 console/pageerror 监听。
     """
 
     def _open(
@@ -27,9 +27,12 @@ def open_h5(h5_page: Page):
         *,
         selector: str | None = None,
         wait: Callable[[Page], object] | None = None,
+        before_navigate: Callable[[Page], object] | None = None,
         timeout: int = 60000,
         settle_ms: int = 3000,
     ) -> Page:
+        if before_navigate:
+            before_navigate(h5_page)
         h5_page.goto(
             absolute_url(path),
             wait_until="load",

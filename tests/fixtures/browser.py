@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, sync_playwright
+from playwright.sync_api import Browser, Page, ViewportSize, sync_playwright
 
 from config.settings import settings
 
@@ -31,6 +31,16 @@ def browser() -> Browser:
         )
         yield browser
         browser.close()
+
+
+def desktop_viewport(request: pytest.FixtureRequest) -> ViewportSize:
+    """桌面视口优先取 CLI，其次取 settings。"""
+    width = request.config.getoption("--viewport-width")
+    height = request.config.getoption("--viewport-height")
+    return {
+        "width": width if isinstance(width, int) else settings.viewport_width,
+        "height": height if isinstance(height, int) else settings.viewport_height,
+    }
 
 
 def _new_page(request: pytest.FixtureRequest) -> Page:
@@ -67,6 +77,14 @@ def page(browser: Browser, request: pytest.FixtureRequest) -> Page:
 def h5_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
     """Function 级 H5 Page（设备由 --h5-device 决定，默认 iPhone 12）。"""
     page = browser.new_page(**h5_device_kwargs(request))
+    yield page
+    page.close()
+
+
+@pytest.fixture(scope="function")
+def desktop_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
+    """Function 级桌面 Page：按 CLI/settings 建视口，用于 H5 用例里的 PC 对比页。"""
+    page = browser.new_page(viewport=desktop_viewport(request))
     yield page
     page.close()
 

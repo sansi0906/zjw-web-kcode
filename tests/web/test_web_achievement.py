@@ -38,6 +38,7 @@ def base() -> str:
 
 @pytest.fixture
 def ach(page) -> ACHPage:
+    # 本文件按需求固定在 PC 1920×1080 验收，视口不随 --viewport 漂移。
     page.set_viewport_size({"width": 1920, "height": 1080})
     page.goto(base() + cfg()["route"], wait_until="domcontentloaded", timeout=45000)
     return ACHPage(page, SITE).ready()

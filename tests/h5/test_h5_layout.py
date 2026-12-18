@@ -28,14 +28,9 @@ def _page(browser, request, width: int, height: int, dpr: int = 3):
     return browser.new_page(**cfg)
 
 
-def _scroll_bottom(page, h5, max_steps: int = 16) -> None:
+def _scroll_bottom(h5, max_steps: int = 16) -> None:
     """分段触底直到内部滚动容器到底，替代固定次数 sleep。"""
-    for _ in range(max_steps):
-        h5.scroll_bottom()
-        sc = page.evaluate(SCROLLER)
-        if sc and sc["top"] + sc["ch"] >= sc["sh"] - 4:
-            return
-        settle(page, timeout=500)
+    h5.scroll_until_bottom(max_steps)
 
 
 @allure.story(MODULE)
@@ -70,7 +65,7 @@ def test_h5_scroll_container(h5) -> None:
 @case("H5-064", module=MODULE, layer="flow")
 def test_h5_scroll_bottom(h5) -> None:
     page = h5.page
-    _scroll_bottom(page, h5)
+    _scroll_bottom(h5)
 
     footer = h5.footer()
     assert footer["found"], "滚到底部仍未渲染页脚"
@@ -96,7 +91,7 @@ def test_h5_scroll_bottom(h5) -> None:
 @case("H5-065", module=MODULE, layer="flow")
 def test_h5_scroll_round_trip(h5) -> None:
     page = h5.page
-    _scroll_bottom(page, h5)
+    _scroll_bottom(h5)
     h5.scroll_to(0)
     settle(page, timeout=2000)
 
@@ -118,7 +113,7 @@ def test_h5_no_horizontal_overflow(h5) -> None:
     assert data["scrollWidth"] == data["innerWidth"] == 390, f"视口宽度异常: {data}"
     assert not data["over"], f"存在超宽元素: {data['over']}"
 
-    _scroll_bottom(page, h5)
+    _scroll_bottom(h5)
     data2 = h5.overflow_probe()
     assert not data2["over"], f"滚动后出现超宽元素: {data2['over']}"
 
