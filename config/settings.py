@@ -18,7 +18,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# 把 .env 同时注入 os.environ，供 tests/mixed、scripts 里的 os.getenv 使用。
+# 这里统一加载一次：既把 .env 注入 os.environ，供 tests/mixed、scripts 里的 os.getenv 使用，
+# 又让下面的 BaseSettings 从环境变量读取；不要在 model_config 里重复配置 env_file。
 # 真实地址/账号/口令只放本地 .env，不写入代码与公开仓库。
 load_dotenv(PROJECT_ROOT / ".env")
 
@@ -53,8 +54,6 @@ class TestConfig(BaseSettings):
     """测试总配置 - 支持从环境变量和 .env 文件读取"""
 
     model_config = SettingsConfigDict(
-        env_file=str(PROJECT_ROOT / ".env"),
-        env_file_encoding="utf-8",
         extra="ignore",
     )
 

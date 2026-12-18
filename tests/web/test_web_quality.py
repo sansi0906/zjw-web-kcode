@@ -11,6 +11,7 @@ WEB-210 ~ WEB-215 响应式与断点 / 资源加载 / 视觉一致性（6 条）
 from __future__ import annotations
 
 from support.ui import settle, settle_network
+from tests.fixtures.browser import h5_device_kwargs
 
 import pytest
 
@@ -35,10 +36,20 @@ def _ignore(text: str) -> bool:
     return any(k in low for k in NOISE)
 
 
+def _configured_viewport(request: pytest.FixtureRequest) -> dict[str, int]:
+    """桌面视口优先取 CLI，其次取 settings，避免用例各写一套。"""
+    width = request.config.getoption("--viewport-width")
+    height = request.config.getoption("--viewport-height")
+    return {
+        "width": width if isinstance(width, int) else settings.viewport_width,
+        "height": height if isinstance(height, int) else settings.viewport_height,
+    }
+
+
 @pytest.fixture
-def fresh(browser):
+def fresh(browser, request: pytest.FixtureRequest):
     """独立页面（不走 conftest.page，便于在导航前挂监听）"""
-    page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    page = browser.new_page(viewport=_configured_viewport(request))
     yield page
     page.close()
 
@@ -128,6 +139,7 @@ def test_font_family(home_page) -> None:
 @allure.title("WEB-213 DPR1.5 下布局与清晰度")
 @case("WEB-213", module=MODULE, layer="code")
 def test_dpr_15(browser) -> None:
+    # 本用例的卡片宽度/高度断言基于 1920 设计稿，固定视口是刻意约束，不跟 --viewport 走。
     page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1.5)
     try:
         page.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
@@ -153,7 +165,9 @@ def test_dpr_15(browser) -> None:
             f"DPR1.5 下指标卡宽度错乱: {info['cards']}"
         assert all(c["h"] == 210 for c in info["cards"]), f"DPR1.5 下指标卡高度错乱: {info['cards']}"
 
-        # 位图需要 1.5 倍像素才不模糊
+        # 位图需要 1.5 倍像素才不模糊；是否达标先作为观察项，不能只断言子集长度
+        assert info["imgs"], "指标卡未渲染图片"
+        assert all(i["nw"] > 0 for i in info["imgs"]), f"存在未加载的指标卡图片: {info['imgs']}"
         low = [i for i in info["imgs"] if i["nw"] and i["nw"] < i["dw"] * 1.5]
         allure.attach(
             f"DPR1.5 下指标卡配图：{info['imgs']}；自然宽度不足 1.5 倍的张数={len(low)}。"
@@ -161,7 +175,6 @@ def test_dpr_15(browser) -> None:
             name="资源分辨率",
             attachment_type=allure.attachment_type.TEXT,
         )
-        assert len(low) <= len(info["imgs"]), "资源检查异常"
     finally:
         page.close()
 
@@ -170,6 +183,7 @@ def test_dpr_15(browser) -> None:
 @allure.title("WEB-214 移动视口+桌面UA仍渲染PC布局")
 @case("WEB-214", module=MODULE, layer="code", note="证明 H5 由 UA 判定，非纯宽度响应式")
 def test_mobile_viewport_desktop_ua(browser) -> None:
+    # 本用例专门验证 390 视口 + 桌面 UA 仍渲染 PC 布局，视口固定是测试前提。
     page = browser.new_page(
         viewport={"width": 390, "height": 844},
         user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -195,16 +209,9 @@ def test_mobile_viewport_desktop_ua(browser) -> None:
 @allure.story(MODULE)
 @allure.title("WEB-215 PC 与 H5 关键数据一致")
 @case("WEB-215", module=MODULE, layer="code")
-def test_pc_h5_data_consistency(browser) -> None:
-    pc = browser.new_page(viewport={"width": 1920, "height": 1080})
-    h5 = browser.new_page(
-        viewport={"width": 390, "height": 844},
-        is_mobile=True,
-        has_touch=True,
-        device_scale_factor=3,
-        user_agent=("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
-                    "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"),
-    )
+def test_pc_h5_data_consistency(browser, request: pytest.FixtureRequest) -> None:
+    pc = browser.new_page(viewport=_configured_viewport(request))
+    h5 = browser.new_page(**h5_device_kwargs(request))
     try:
         pc.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
         pc.wait_for_selector(".home-rail", timeout=25000)
