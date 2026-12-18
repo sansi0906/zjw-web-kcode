@@ -7,6 +7,7 @@ BUG-024：PC 注册页存在两个同名“企业信息”分组（第一个含�
 from __future__ import annotations
 
 from support.ui import settle_network
+from support.case_ids import case
 
 import allure
 import pytest
@@ -15,6 +16,8 @@ from config.settings import settings
 
 pytestmark = [pytest.mark.web, pytest.mark.interaction, pytest.mark.regression]
 
+MODULE = "企业注册"
+
 
 def base() -> str:
     return settings.base_url.rstrip("/")
@@ -22,7 +25,8 @@ def base() -> str:
 
 @allure.epic("企业注册")
 @allure.feature("表单结构")
-@allure.title("REG-W-001 企业注册页「企业信息」分组只出现一次")
+@allure.title("WEB-237 企业注册页「企业信息」分组只出现一次")
+@case("WEB-237", module=MODULE, layer="spec")
 @pytest.mark.known_bug("BUG-024", reason="注册页存在两个同名“企业信息”分组")
 def test_register_enterprise_info_group_unique(page) -> None:
     page.set_viewport_size({"width": 1440, "height": 900})

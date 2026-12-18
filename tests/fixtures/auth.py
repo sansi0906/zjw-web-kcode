@@ -24,17 +24,20 @@ AUTH_STATE_H5 = Path(f"reports/.auth_h5{_worker_suffix()}.json")
 
 
 @pytest.fixture(scope="session")
-def auth_state_pc(browser: Browser) -> Path:
+def auth_state_pc(browser: Browser, request: pytest.FixtureRequest) -> Path:
     """会话级登录态：整个 run 只登录一次，落 storage_state 给各用例复用。"""
     from support.login import is_logged_in, login
 
     if not settings.test_account:
         pytest.skip("未配置 TEST_ACCOUNT，跳过登录态用例")
 
+    vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
+    vp_h = request.config.getoption("--viewport-height") or settings.viewport_height
+
     AUTH_STATE_PC.parent.mkdir(parents=True, exist_ok=True)
     if AUTH_STATE_PC.exists():
         probe = browser.new_context(
-            viewport={"width": 1920, "height": 1080},
+            viewport={"width": vp_w, "height": vp_h},
             storage_state=str(AUTH_STATE_PC),
         )
         page = probe.new_page()
@@ -46,7 +49,7 @@ def auth_state_pc(browser: Browser) -> Path:
         finally:
             probe.close()
 
-    page = browser.new_page(viewport={"width": 1920, "height": 1080})
+    page = browser.new_page(viewport={"width": vp_w, "height": vp_h})
     try:
         page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
         page.wait_for_selector(".user-card", timeout=20000)
@@ -58,7 +61,7 @@ def auth_state_pc(browser: Browser) -> Path:
 
 
 @pytest.fixture(scope="session")
-def auth_state_h5(browser: Browser) -> Path:
+def auth_state_h5(browser: Browser, request: pytest.FixtureRequest) -> Path:
     """H5 登录态（iPhone 12 设备仿真），一次登录全批复用。"""
     from support.login import login_h5
     from support.login_modal import LoginModal
@@ -67,7 +70,10 @@ def auth_state_h5(browser: Browser) -> Path:
         pytest.skip("未配置 TEST_ACCOUNT，跳过 H5 登录态用例")
 
     AUTH_STATE_H5.parent.mkdir(parents=True, exist_ok=True)
-    device = PLAYWRIGHT_DEVICES.get("iPhone 12", {}) if "iPhone 12" in PLAYWRIGHT_DEVICES else {}
+    device_name = request.config.getoption("--h5-device") or settings.device or "iPhone 12"
+    device = dict(PLAYWRIGHT_DEVICES.get(device_name) or {})
+    if not device:
+        device = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True}
     page = browser.new_page(**device) if device else browser.new_page(
         viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
     )
@@ -82,10 +88,12 @@ def auth_state_h5(browser: Browser) -> Path:
 
 
 @pytest.fixture(scope="function")
-def logged_in_page(browser: Browser, auth_state_pc: Path) -> Page:
+def logged_in_page(browser: Browser, auth_state_pc: Path, request: pytest.FixtureRequest) -> Page:
     """Function 级已登录 Page：用 storage_state 复用会话，不再逐条登录。"""
+    vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
+    vp_h = request.config.getoption("--viewport-height") or settings.viewport_height
     ctx = browser.new_context(
-        viewport={"width": 1920, "height": 1080},
+        viewport={"width": vp_w, "height": vp_h},
         storage_state=str(auth_state_pc),
     )
     page = ctx.new_page()
@@ -105,9 +113,12 @@ def h5_logged_in_page(browser: Browser, auth_state_h5: Path, request: pytest.Fix
 
 
 @pytest.fixture(scope="session")
-def role_auth_state(browser: Browser):
+def role_auth_state(browser: Browser, request: pytest.FixtureRequest):
     """返回 get(role)->state 路径：每个角色整个 run 只登录一次。"""
     from support.login import is_logged_in, login, role_account
+
+    vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
+    vp_h = request.config.getoption("--viewport-height") or settings.viewport_height
 
     cache: dict[str, Path] = {}
 
@@ -118,7 +129,7 @@ def role_auth_state(browser: Browser):
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             probe = browser.new_context(
-                viewport={"width": 1920, "height": 1080},
+                viewport={"width": vp_w, "height": vp_h},
                 storage_state=str(path),
             )
             try:
@@ -130,7 +141,7 @@ def role_auth_state(browser: Browser):
                     return path
             finally:
                 probe.close()
-        page = browser.new_page(viewport={"width": 1920, "height": 1080})
+        page = browser.new_page(viewport={"width": vp_w, "height": vp_h})
         try:
             try:
                 account = role_account(role)
@@ -148,9 +159,11 @@ def role_auth_state(browser: Browser):
     return _get
 
 
-def _open_role_page(browser: Browser, state: Path) -> Page:
+def _open_role_page(browser: Browser, state: Path, request: pytest.FixtureRequest) -> Page:
+    vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
+    vp_h = request.config.getoption("--viewport-height") or settings.viewport_height
     ctx = browser.new_context(
-        viewport={"width": 1920, "height": 1080},
+        viewport={"width": vp_w, "height": vp_h},
         storage_state=str(state),
     )
     page = ctx.new_page()
@@ -161,35 +174,35 @@ def _open_role_page(browser: Browser, state: Path) -> Page:
 
 
 @pytest.fixture(scope="function")
-def enterprise_page(role_auth_state, browser: Browser) -> Page:
-    page = _open_role_page(browser, role_auth_state("enterprise"))
+def enterprise_page(role_auth_state, browser: Browser, request: pytest.FixtureRequest) -> Page:
+    page = _open_role_page(browser, role_auth_state("enterprise"), request)
     yield page
     page.context.close()
 
 
 @pytest.fixture(scope="function")
-def association_page(role_auth_state, browser: Browser) -> Page:
-    page = _open_role_page(browser, role_auth_state("association"))
+def association_page(role_auth_state, browser: Browser, request: pytest.FixtureRequest) -> Page:
+    page = _open_role_page(browser, role_auth_state("association"), request)
     yield page
     page.context.close()
 
 
 @pytest.fixture(scope="function")
-def admin_page(role_auth_state, browser: Browser) -> Page:
-    page = _open_role_page(browser, role_auth_state("admin"))
+def admin_page(role_auth_state, browser: Browser, request: pytest.FixtureRequest) -> Page:
+    page = _open_role_page(browser, role_auth_state("admin"), request)
     yield page
     page.context.close()
 
 
 @pytest.fixture(scope="function")
-def gov_page(role_auth_state, browser: Browser) -> Page:
-    page = _open_role_page(browser, role_auth_state("gov"))
+def gov_page(role_auth_state, browser: Browser, request: pytest.FixtureRequest) -> Page:
+    page = _open_role_page(browser, role_auth_state("gov"), request)
     yield page
     page.context.close()
 
 
 @pytest.fixture(scope="function")
-def operator_page(role_auth_state, browser: Browser) -> Page:
-    page = _open_role_page(browser, role_auth_state("operator"))
+def operator_page(role_auth_state, browser: Browser, request: pytest.FixtureRequest) -> Page:
+    page = _open_role_page(browser, role_auth_state("operator"), request)
     yield page
     page.context.close()
