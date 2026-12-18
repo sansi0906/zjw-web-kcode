@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, Response
 
 from config.settings import settings
 from support.ui import settle
@@ -68,15 +68,32 @@ class BasePage(PageContext):
         assert text, "页面已打开但正文为空（疑似白屏）"
         return self
 
-    def is_not_found_page(self) -> bool:
-        """判断当前页是否 404/未找到；由调用方决定 skip 还是断言失败。"""
+    def is_not_found_page(self, response: Response | None = None) -> bool:
+        """判断当前页是否 404/未找到；由调用方决定 skip 还是断言失败。
+
+        优先使用导航响应状态和明确的 404 容器，文本只做兜底。
+        纯文本全页扫描会把正文里出现“404/页面不存在”的资讯误判成路由不可用。
+        """
+        if response is not None and response.status == 404:
+            return True
+
         markers = ("404", "page not found", "页面不存在", "页面未找到", "找不到页面")
         try:
             title = (self.page.title() or "").lower()
-            body = self.page.locator("body").inner_text(timeout=3000)[:2000].lower()
+            if any(marker in title for marker in markers):
+                return True
+
+            not_found_box = self.page.locator(
+                "[data-testid='not-found'], .not-found-page, .error-404, .page-404"
+            )
+            if not_found_box.count() > 0:
+                return True
+
+            full_body = self.page.locator("body").inner_text(timeout=3000).strip().lower()
+            body = full_body[:1200]
         except Exception:
             return False
-        return any(marker in title or marker in body for marker in markers)
+        return bool(body) and len(full_body) <= 1200 and any(marker in body for marker in markers)
 
 
 class BaseComponent(PageContext):

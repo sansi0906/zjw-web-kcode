@@ -18,7 +18,7 @@
 ## Marker 策略
 - `smoke`：核心门禁（含各页继承 `test_page_load` + 关键首页导航/搜索）
 - `regression`：回归主集
-- `serial`：**必须串行**；依赖 `shared_page`（module）或有状态页面跳转/共享上下文。**不要**与 xdist 混跑，除非 `-m "not serial"`
+- `serial`：**必须串行**；当前主要是 `tests/mixed` 的真实账号/DB 有状态链路。**不要**与 xdist 混跑，除非 `-m "not serial"`
 - `fonts` / `interaction` / `homepage` / `navigation` / `search` / `h5`：按场景筛选（H5/移动端用例必须标记 `h5`，推荐同时带 `smoke`/`regression`/`navigation`/`search` 等业务 marker）
 - `a11y`：可访问性基础检查；`visual`：视觉回归（默认跳过，需 `--visual`）；`matrix`：设备/浏览器矩阵（`scripts/matrix_run.py` 使用）
 - `--strict-markers` 已启用；新增 marker 请同步 `pytest.ini`
@@ -35,9 +35,10 @@
 - 字体检查在 `tests/web/test_web_quality.py::test_font_family`，通过 `PlatformMetrics` 读取 computed style；`data/test_data.yaml.font_tests` 目前仅做结构校验，尚未接入断言，新增页面字体项必须同时补测试。
 - UI 质量检查集中在 `tests/web/test_web_quality.py`（控制台、静态资源、字体、DPR 等）；`data/test_data.yaml.ui_quality` 是保留配置，当前没有独立消费模块。新增检查请直接落该测试文件或 `support/`，配置驱动时同步补消费代码。
 - `support.test_data.load_test_data()` 启动时做结构校验；CI 以 `scripts/precheck.py` 为准。
+- 用例编号：`@case` 用于单条用例；`@case_seq` 的参数化族只允许 **1 个编号（全族共用）或等于参数实例数**，收集期会校验，不再静默回退到最后一个编号。
 
 ## 并行/隔离与 H5 规范
-- function-scope `page` 为默认隔离路径；`shared_page` 为 module-scope，仅用于 `serial`/共享页快速遍历。
+- function-scope `page` 为默认隔离路径；`tests/mixed` 的 serial 链路自行管理页面与数据状态。
 - H5 用例优先使用 `h5_page` / `h5_*_page` fixture（强制移动端设备仿真）并标记 `@pytest.mark.h5`；`h5` 测试可通过 `-m h5` 单独收集/执行。
 - 元素定位需兼容 PC/H5 双套 DOM：优先使用 `support.ui.first_visible()` 或组件封装的可见元素方法，避免 `locator(...).first` 命中隐藏节点；H5 搜索/入口等控件需在可见节点上操作。
 - 路由门禁：`BasePage.is_not_found_page()` 提供 404/未找到判定；`tests/web/conftest.py:open_web` 与 `tests/h5/conftest.py:open_h5` 已在 goto 后统一 `pytest.skip`。新增页面打开入口必须复用这两个夹具，或自行调用该方法；路由下线/未上线按“前提不满足”处理，不误报为元素缺陷。

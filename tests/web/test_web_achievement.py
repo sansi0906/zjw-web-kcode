@@ -26,6 +26,8 @@ SITE = "achievement_web"
 MODULE = "成果转化"
 
 DIRTY = ("这是标题", "这是简介", "测试新增", "2222", "11111")
+# 本文件按需求固定在 PC 1920×1080 验收，不随 --viewport 漂移。
+ACH_VIEWPORT = {"width": 1920, "height": 1080}
 
 
 def cfg() -> dict:
@@ -39,7 +41,7 @@ def base() -> str:
 @pytest.fixture
 def ach(page) -> ACHPage:
     # 本文件按需求固定在 PC 1920×1080 验收，视口不随 --viewport 漂移。
-    page.set_viewport_size({"width": 1920, "height": 1080})
+    page.set_viewport_size(ACH_VIEWPORT)
     page.goto(base() + cfg()["route"], wait_until="domcontentloaded", timeout=45000)
     return ACHPage(page, SITE).ready()
 

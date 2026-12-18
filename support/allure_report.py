@@ -48,7 +48,7 @@ def generate_html_report(tester: str = "", remark: str = "", run_dir: str = "") 
     if os.path.exists(output_file):
         print(f"Allure HTML 报告已生成: {output_file}")
 
-    # 合并 generate_report.py 的自定义 HTML 渲染（全局统计 / 用例明细 / 失败截图 / 分类筛选）
+    # 在同一运行目录生成自定义 HTML 渲染（全局统计 / 用例明细 / 失败截图 / 分类筛选）
     try:
         generator = TestReportGenerator(run_dir)
         generator.screenshots_dir = os.environ.get(

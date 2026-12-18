@@ -28,17 +28,18 @@ def open_h5(h5_page: Page):
         selector: str | None = None,
         wait: Callable[[Page], object] | None = None,
         before_navigate: Callable[[Page], object] | None = None,
+        allow_404: bool = False,
         timeout: int = 60000,
         settle_ms: int = 3000,
     ) -> Page:
         if before_navigate:
             before_navigate(h5_page)
-        h5_page.goto(
+        response = h5_page.goto(
             absolute_url(path),
             wait_until="load",
             timeout=timeout,
         )
-        if BasePage(h5_page).is_not_found_page():
+        if not allow_404 and BasePage(h5_page).is_not_found_page(response):
             pytest.skip(f"路由不可用（404/未找到）: {path or '/'}")
         if selector:
             h5_page.wait_for_selector(selector, state="visible", timeout=25000)

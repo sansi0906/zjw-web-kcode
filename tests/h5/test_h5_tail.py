@@ -15,15 +15,11 @@ pytestmark = [pytest.mark.homepage, pytest.mark.h5, pytest.mark.regression]
 MODULE = "H5页脚与悬浮"
 
 
-def _to_bottom(h5) -> None:
-    h5.scroll_until_bottom()
-
-
 @allure.story(MODULE)
 @allure.title("H5-055 友情链接 logo 墙展示")
 @case("H5-055", module=MODULE, layer="spec")
 def test_h5_partners(h5) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     wait_until(
         lambda: all(im["complete"] for im in h5.partners()["imgs"]),
         timeout=5000,
@@ -46,7 +42,7 @@ def test_h5_partners(h5) -> None:
 @allure.title("H5-056 页脚分组展开与子项跳转")
 @case("H5-056", module=MODULE, layer="flow")
 def test_h5_footer_group_nav(h5) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     page = h5.page
     # 页面实际形态：页脚分组是手风琴，点分组标题展开子项，点子项再同页跳转
     header = page.locator("footer span", has_text="供应大厅").first
@@ -65,7 +61,7 @@ def test_h5_footer_group_nav(h5) -> None:
 @case("H5-057", module=MODULE, layer="spec")
 @pytest.mark.known_bug("BUG-H5-03", reason="页脚电话是纯文本，不是 tel: 链接，移动端点按不能拨号")
 def test_h5_footer_contact(h5) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     data = h5.footer()
     assert data["found"], "未找到页脚"
     assert "天津市建筑产业互联网平台" in data["text"], f"页脚缺平台名称: {data['text'][:80]}"
@@ -80,7 +76,7 @@ def test_h5_footer_contact(h5) -> None:
 @allure.title("H5-058 官方公众号二维码清晰完整")
 @case("H5-058", module=MODULE, layer="spec")
 def test_h5_footer_qrcode(h5) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     settle(h5.page)
     data = h5.footer()
     assert "官方公众号" in data["text"], "页脚缺公众号引导文案"
@@ -105,7 +101,7 @@ def test_h5_footer_qrcode(h5) -> None:
 @allure.title("H5-059 备案信息与版权完整")
 @case("H5-059", module=MODULE, layer="spec")
 def test_h5_footer_icp(h5) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     data = h5.footer()
     text = data["text"]
     assert "津ICP备" in text, f"缺 ICP 备案号: {text[-80:]}"
@@ -143,7 +139,7 @@ def test_h5_floating_size(h5) -> None:
 @case("H5-061", module=MODULE, layer="flow")
 def test_h5_floating_action(h5) -> None:
     page = h5.page
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     settle(page)
     before = page.evaluate(
         """() => {const sc = [...document.querySelectorAll('div')].filter(e =>
@@ -224,7 +220,7 @@ def test_h5_floors_match_pc(h5, desktop_page) -> None:
 @allure.title("H5-085 页脚关键信息与 PC 一致")
 @case("H5-085", module=MODULE, layer="spec")
 def test_h5_footer_match_pc(h5, desktop_page) -> None:
-    _to_bottom(h5)
+    h5.scroll_until_bottom()
     h5_text = h5.footer()["text"]
 
     pc = desktop_page

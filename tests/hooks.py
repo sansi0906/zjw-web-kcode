@@ -159,7 +159,7 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo):
         page_obj = getattr(item, "page", None)
         if not page_obj:
             try:
-                page_obj = item.funcargs.get("page") or item.funcargs.get("shared_page")
+                page_obj = item.funcargs.get("page")
             except Exception:
                 page_obj = None
         if page_obj:

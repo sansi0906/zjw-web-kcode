@@ -136,7 +136,7 @@ class POLPage(POLBase):
                  .find(x => getComputedStyle(x).color === 'rgb(255, 255, 255)');
                return b ? (b.innerText||'').trim() : ''; }""", labels)
 
-    def click_tab(self, name: str, timeout_ms: int = 1600, timeout_s: float = 15.0) -> None:
+    def click_tab(self, name: str, timeout_s: float = 15.0) -> None:
         before = self.card_titles()
         self.page.evaluate(
             """(name) => { const b = [...document.querySelectorAll('button')]
@@ -151,7 +151,10 @@ class POLPage(POLBase):
             if self.active_tab() == name and self.card_titles() and self.card_titles() != before:
                 return
             settle(self.page)
-        self.page.wait_for_timeout(timeout_ms)
+        raise AssertionError(
+            f"切换 tab 超时：{name}（{timeout_s:.0f}s 内未激活或列表未更新，"
+            f"当前激活 {self.active_tab()!r}，列表 {len(self.card_titles())} 条）"
+        )
 
     # ---------- 列表 ----------
     def cards(self) -> list[dict]:

@@ -175,11 +175,18 @@ def test_banner_pause_on_hover(banner) -> None:
 
     banner.hover()
     hovered_src = banner.current_image()["src"]
-    # 时间窗口负向断言：验证“两个轮播周期内不切换”，不是页面加载等待，
-    # 因此不用 settle/wait_until 替代；换成网络稳定会漏掉暂停逻辑回归。
-    banner.page.wait_for_timeout(int(interval * 2 * 1000))
-    assert banner.current_image()["src"] == hovered_src, \
-        f"悬停 {interval * 2:.0f}s 期间仍在自动切换，未暂停"
+    # 时间窗口负向断言：验证“两个轮播周期内不切换”。
+    # 不能用 settle 替代（settle 只等布局稳定，不会覆盖完整时间窗），
+    # 但也不该一次性睡满：轮询到 deadline，切换时能立即给出失败证据。
+    deadline = time.time() + interval * 2
+    changed_at = None
+    while time.time() < deadline:
+        if banner.current_image()["src"] != hovered_src:
+            changed_at = time.time()
+            break
+        banner.page.wait_for_timeout(200)
+    assert changed_at is None, \
+        f"悬停 {interval * 2:.0f}s 期间仍在自动切换，未暂停（{changed_at and changed_at - (deadline - interval * 2):.2f}s 时切换）"
 
     banner.move_away()
     deadline = time.time() + interval + 2

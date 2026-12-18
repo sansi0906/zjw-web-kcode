@@ -157,12 +157,6 @@ def _collect_nodeids() -> list[str]:
 
 def collect_cases() -> list[dict]:
     """按 pytest 收集结果生成用例清单（同一方法的参数化用例合并为一条）。"""
-    base_meta = {}
-    for base in (TEST_DIR / "base_page_test.py",):
-        if base.exists():
-            for methods in _parse_module(base).values():
-                base_meta.update(methods)
-
     module_ast: dict[str, dict] = {}
     for path in sorted(TEST_DIR.glob("test_*.py")):
         module_ast[path.stem] = _parse_module(path)
@@ -183,7 +177,7 @@ def collect_cases() -> list[dict]:
         seen.add(key)
 
         methods = module_ast.get(stem, {}).get(class_name, {})
-        meta = methods.get(method) or base_meta.get(method) or {}
+        meta = methods.get(method) or {}
         page_key = stem[len("test_"):] if stem.startswith("test_") else stem
         module = PAGE_NAME_MAP.get(page_key, class_name or stem)
         doc = meta.get("doc") or "见用例实现"
@@ -306,7 +300,11 @@ def main() -> None:
     print(f"用例总数: {len(cases)}  模块数: {len(_group(cases))}")
     print("严重程度分布: " + ", ".join(f"{k}={v}" for k, v in severity.most_common()))
     for target in written:
-        print(f"已生成: {target.relative_to(ROOT).as_posix()} ({target.stat().st_size} bytes)")
+        try:
+            shown = target.resolve().relative_to(ROOT).as_posix()
+        except ValueError:
+            shown = str(target.resolve())
+        print(f"已生成: {shown} ({target.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":

@@ -211,7 +211,7 @@ def run_tests(
     if parallel > 1:
         print(
             "提示: --parallel/-n 依赖 pytest-xdist；将自动追加 -m \"not serial\"，"
-            "跳过 shared_page 等有状态用例，避免并行 flaky。"
+            "跳过 mixed 链路等有状态用例，避免并行 flaky。"
         )
         cmd.extend(["-m", "not serial", "-n", str(parallel)])
     if platform:

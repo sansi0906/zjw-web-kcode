@@ -27,15 +27,16 @@ def open_web(page: Page, request: pytest.FixtureRequest):
         *,
         selector: str | None = None,
         wait: Callable[[Page], object] | None = None,
+        allow_404: bool = False,
         timeout: int = 45000,
     ) -> Page:
         page.set_viewport_size(desktop_viewport(request))
-        page.goto(
+        response = page.goto(
             absolute_url(path),
             wait_until="domcontentloaded",
             timeout=timeout,
         )
-        if BasePage(page).is_not_found_page():
+        if not allow_404 and BasePage(page).is_not_found_page(response):
             pytest.skip(f"路由不可用（404/未找到）: {path or '/'}")
         if selector:
             page.wait_for_selector(selector, state="visible", timeout=25000)

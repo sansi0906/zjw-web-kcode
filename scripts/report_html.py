@@ -1,5 +1,7 @@
 """把 junit xml 转成可直接给研发看的 HTML 报告（轻量、无外部依赖）。
 
+历史独立工具；当前主流程报告由 `support/report_html.py` 从 Allure 结果渲染。
+
 用法：
     python scripts\\report_html.py reports\\junit_full.xml -o reports\\report.html
 

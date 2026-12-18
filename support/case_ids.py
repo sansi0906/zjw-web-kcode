@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from pathlib import Path
 
 import allure
@@ -59,8 +60,9 @@ def case_seq(case_ids: list[str], module: str = "", layer: str = "flow", note: s
 
     约束：
     - 编号只写在装饰器里，函数名不承载编号；
-    - 列表长度不强制等于参数个数（参数变多时按最后一个编号兜底），
-      但每个编号必须合法，且收集期会按实例索引解析；
+    - 列表长度只能是 1 或参数实例数：
+      * 1 个编号：整个参数化族共用同一条用例（例如 1 条用例覆盖 8 张卡）；
+      * N 个编号：按实例顺序逐个分配；
     - 同一编号可在列表内重复：表示一条用例的多组参数数据，
       对应 XLSX 中的单条用例，不应因重复而拆成多个需求编号。
     - 扫描脚本按「装饰器紧邻 def」识别归属，因此列表必须写在 def 上方 20 行内。
@@ -94,6 +96,13 @@ def apply_case_ids(items) -> tuple[int, list[str]]:
 
     返回 (命中数, 无编号用例列表)，无编号用例由调用方决定是警告还是失败。
     """
+    family_slots: dict[int, set[int]] = defaultdict(set)
+    for item in items:
+        fn = getattr(item, "function", None)
+        ids = getattr(fn, "_case_ids", None) if fn else None
+        if ids:
+            family_slots[id(fn)].add(_param_index(item))
+
     hit = 0
     missing: list[str] = []
     for item in items:
@@ -102,7 +111,15 @@ def apply_case_ids(items) -> tuple[int, list[str]]:
         if cid is None:
             ids = getattr(fn, "_case_ids", None)
             if ids:
-                cid = ids[_param_index(item)] if _param_index(item) < len(ids) else ids[-1]
+                key = id(fn)
+                slots = family_slots[key]
+                size = max(slots) + 1
+                if len(ids) not in (1, size):
+                    raise ValueError(
+                        f"{fn.__module__}.{fn.__qualname__}: case_seq 编号数 {len(ids)} "
+                        f"与参数实例数 {size} 不匹配；只允许 1（全族共用）或等于实例数"
+                    )
+                cid = ids[0] if len(ids) == 1 else ids[_param_index(item)]
         if cid is None:
             params = getattr(getattr(item, "callspec", None), "params", None) or {}
             cid = params.get("case_id")

@@ -3,6 +3,8 @@
 > 适用项目：zjw-web-kcode（天津市建筑产业互联网平台官网，Playwright + Pytest）
 > 测试环境：<TEST_BASE_URL>
 
+> 历史说明：本文保留 2026-12 之前的改造记录，部分旧路径（如 `tests/base_page_test.py`、`shared_page`、`scripts/export_test_cases_xlsx.py`）已移除；当前目录与运行方式以 `README.md`、`AGENTS.md` 为准。
+
 ---
 
 ## 一、快速开始

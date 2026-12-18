@@ -98,36 +98,6 @@ def h5_device_kwargs(request: pytest.FixtureRequest) -> dict:
     return device
 
 
-@pytest.fixture(scope="module")
-def shared_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
-    """Module 级共享 Page：用于 serial/单页快速遍历，用例自行维护页面状态。"""
-    page = _new_page(request)
-
-    try:
-        dialog = page.locator(".construction-application-dialog").first
-        if dialog.is_visible(timeout=3000):
-            close_btn = dialog.locator(
-                ".n-dialog__close, .n-modal__close, "
-                "button[aria-label*='关闭'], [class*='close']:visible"
-            ).first
-            if close_btn.is_visible(timeout=2000):
-                close_btn.click()
-            else:
-                page.keyboard.press("Escape")
-            try:
-                dialog.wait_for(state="hidden", timeout=3000)
-            except Exception:
-                try:
-                    page.wait_for_load_state("domcontentloaded", timeout=2000)
-                except Exception:
-                    pass
-    except Exception:
-        pass
-
-    yield page
-    page.close()
-
-
 @pytest.fixture
 def console_errors(page: Page):
     """收集页面 console error 消息。"""

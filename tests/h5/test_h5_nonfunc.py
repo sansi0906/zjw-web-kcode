@@ -18,6 +18,9 @@ pytestmark = [pytest.mark.homepage, pytest.mark.h5, pytest.mark.nonfunctional]
 
 MODULE = "H5异常与兼容"
 API_DATA = ["/api/gw/invitation-pitch/page", "/api/gw/news/pub/page", "/api/gw/banner-config/list"]
+# 慢接口延迟注入，不是等待页面稳定；sync route handler 会阻塞事件循环，
+# 这里只用于验证“超时期间仍有占位、结束后能恢复”，不要在其他用例复用。
+SLOW_API_DELAY_S = 2.6
 FIELDS = ["采购商品名称（必填）", "姓名（必填）", "电话（必填）", "公司名称/个体户名称（必填）"]
 
 
@@ -77,6 +80,7 @@ def test_h5_empty_state(h5_page) -> None:
 @allure.story(MODULE)
 @allure.title("H5-072 接口超时与恢复")
 @case("H5-072", module=MODULE, layer="resilience")
+@pytest.mark.slow
 def test_h5_api_timeout(h5_page) -> None:
     page = h5_page
     errors: list[str] = []
@@ -84,7 +88,7 @@ def test_h5_api_timeout(h5_page) -> None:
 
     def slow(route):
         if any(k in route.request.url for k in API_DATA):
-            time.sleep(2.6)
+            time.sleep(SLOW_API_DELAY_S)
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"code": 200, "data": {"records": [], "total": 0}}))
         else:

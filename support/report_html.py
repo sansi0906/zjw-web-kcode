@@ -9,6 +9,8 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
+from support.skip_reason import classify_skip
+
 
 class TestReportGenerator:
     """测试报告生成器"""
@@ -79,6 +81,7 @@ class TestReportGenerator:
             "description": "",
             "error_message": "",
             "error_trace": "",
+            "bug_id": "",
             "screenshot": "",
             "screenshot_base64": ""
         }
@@ -87,11 +90,15 @@ class TestReportGenerator:
         if test_info["start"] and test_info["stop"]:
             test_info["duration"] = (test_info["stop"] - test_info["start"]) / 1000.0
 
-        # 获取功能模块
+        # 获取功能模块与缺陷标签
         labels = result.get("labels", [])
-        for label in labels:
-            if label.get("name") == "feature":
-                test_info["feature"] = label.get("value", "")
+        label_map = {
+            label.get("name"): label.get("value")
+            for label in labels
+            if isinstance(label, dict) and label.get("name")
+        }
+        test_info["feature"] = label_map.get("feature", "")
+        test_info["bug_id"] = label_map.get("bug_id", "")
 
         # 获取描述
         test_info["description"] = result.get("description", "")
@@ -140,13 +147,12 @@ class TestReportGenerator:
             self.summary["failed"] += 1
         elif status == "skipped":
             self.summary["skipped"] += 1
-            msg = (test_info.get("error_message") or "")
-            if "XFAIL" in msg or msg.startswith("XFailed") or "reason: 已知缺陷" in msg or "pytest.xfail" in msg:
+            kind = classify_skip(status_details, label_map)
+            test_info["skip_kind"] = kind
+            if kind == "xfail":
                 self.summary["xfail"] += 1
-                test_info["skip_kind"] = "xfail"
             else:
                 self.summary["precondition_skip"] += 1
-                test_info["skip_kind"] = "precondition"
         elif status == "broken":
             self.summary["error"] += 1
 

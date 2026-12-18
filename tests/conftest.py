@@ -31,7 +31,6 @@ from tests.fixtures.browser import (  # noqa: E402,F401
     desktop_page,
     h5_page,
     page,
-    shared_page,
 )
 from tests.fixtures.data import factory  # noqa: E402,F401
 from tests.hooks import (  # noqa: E402,F401

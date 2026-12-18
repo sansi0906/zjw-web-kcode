@@ -10,13 +10,12 @@ zjw-web-kcode/
 │   └── settings.py              # 环境、浏览器、视口、账号、报告配置；ENV_URLS 是环境地址唯一来源
 ├── pages/
 │   ├── base.py                  # BasePage / BaseComponent：open、wait_for_load、root、box、截图
-│   ├── base_page.py             # 已废弃兼容导出，请改用 pages/base.py
 │   ├── home_page.py             # 首页页面聚合：header/banner/floors/footer 等
 │   └── components/              # 组件与板块页面对象（导航、楼层、供应大厅、H5 组件等）
 ├── tests/
 │   ├── conftest.py              # 只做装配：注册 fixtures 与 hooks
 │   ├── fixtures/
-│   │   ├── browser.py           # browser/page/h5_page/desktop_page/shared_page
+│   │   ├── browser.py           # browser/page/h5_page/desktop_page
 │   │   ├── auth.py              # PC/H5/角色登录态
 │   │   └── data.py              # factory
 │   ├── hooks.py                 # 命令行参数、Allure 环境、用例编号、截图、汇总
@@ -31,8 +30,9 @@ zjw-web-kcode/
 │   ├── login_modal.py           # PC/H5 登录弹窗：入口、输入、同意、提交
 │   ├── atomic_io.py             # 登录态原子写
 │   ├── test_data.py             # YAML 加载与结构校验
-│   ├── report_html.py           # 自定义 HTML 报告
-│   ├── allure_report.py         # Allure 报告生成
+│   ├── report_html.py           # 自定义 HTML 报告渲染
+│   ├── allure_report.py         # Allure CLI 编排
+│   ├── skip_reason.py           # skip/xfail 分类的共享实现
 │   └── bug_list.py              # BUG 清单与路由矩阵
 ├── data/test_data.yaml          # 页面文案、导航、字体、UI 质量等测试数据
 ├── scripts/                     # precheck、YAML 校验、矩阵运行、数据导出

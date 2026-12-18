@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""H5 首页组件：只读事实，不做断言（断言一律在 tests/h5/*.py）。
+"""H5 首页页面对象：只读事实，不做断言（断言一律在 tests/h5/*.py）。
 
 设计要点：
 1. 页面同时挂着 PC 与 H5 两套 DOM，PC 那套 0×0 —— 所有查询都先过滤可见元素；
@@ -9,9 +9,9 @@
 """
 from __future__ import annotations
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page
 
-from pages.base import BaseComponent
+from pages.base import BasePage
 from support.ui import settle
 
 
@@ -35,11 +35,21 @@ SCROLLER_JS = """
 """
 
 
-class H5Home(BaseComponent):
-    """H5 首页事实读取器（页面级对象，以 main 为根节点复用组件基类能力）"""
+class H5Home(BasePage):
+    """H5 首页页面级对象；页面生命周期走 BasePage，组件能力不再借用 BaseComponent。"""
+
+    route = "/"
 
     def __init__(self, page: Page, site: str = "home_h5") -> None:
         super().__init__(page, cfg={"selector": "main"}, site=site)
+
+    @property
+    def root(self) -> Locator:
+        return self.page.locator("main").first
+
+    def wait_for_root(self, timeout: int = 25000) -> "H5Home":
+        self.root.wait_for(state="visible", timeout=timeout)
+        return self
 
     # ---------------- 基础 ----------------
     def ready(self) -> "H5Home":
@@ -57,7 +67,10 @@ class H5Home(BaseComponent):
         return self
 
     def scroll_state(self) -> dict:
-        return self.page.evaluate(SCROLLER_JS)
+        state = self.page.evaluate(SCROLLER_JS)
+        if state.get("found"):
+            state["max"] = max(0, state["scrollHeight"] - state["clientHeight"])
+        return state
 
     def scroll_to(self, y: int) -> dict:
         return self.page.evaluate(
@@ -97,13 +110,23 @@ class H5Home(BaseComponent):
         )
 
     def scroll_until_bottom(self, max_steps: int = 16) -> dict:
-        """分段触底，直到内部滚动容器到底；避免各测试复制同一循环。"""
-        state = self.scroll_bottom()
+        """按视口高度分段触底，给懒加载留出触发窗口。
+
+        不能直接 `scrollTop = scrollHeight`：那样第一次就到底，max_steps 形同虚设，
+        懒加载区块也没有机会在中间位置触发。这里每次前进约 0.8 个视口，逐步 settle。
+        """
+        state = self.scroll_state()
+        if not state.get("found"):
+            return state
+
         for _ in range(max_steps):
-            state = self.scroll_bottom()
-            if not state.get("found"):
-                return state
             if state["scrollTop"] >= state["max"] - 4:
+                return state
+            step = max(int(state["clientHeight"] * 0.8), 160)
+            next_y = min(state["scrollTop"] + step, state["max"])
+            self.scroll_to(next_y)
+            state = self.scroll_state()
+            if not state.get("found"):
                 return state
             settle(self.page, timeout=500)
         return state
@@ -144,11 +167,6 @@ class H5Home(BaseComponent):
                       has_btn: [...sec.querySelectorAll('button')].length};
             }"""
         )
-
-    def banner_after(self, wait_ms: int = 6000) -> dict:
-        self.page.wait_for_timeout(wait_ms)
-        b = self.banner()
-        return b
 
     # ---------------- 快捷入口 ----------------
     def quick_actions(self) -> list[dict]:
