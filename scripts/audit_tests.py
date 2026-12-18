@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
-XLSX = ROOT / "testercase" / "智建网首页测试用例_Web+H5.xlsx"
+XLSX = ROOT / "testercase" / "01_测试用例" / "智建网首页测试用例_Web+H5.xlsx"
 
 
 def _ui_case_re() -> re.Pattern[str]:

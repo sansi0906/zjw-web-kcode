@@ -2,7 +2,7 @@
 """
 WEB-017 ~ WEB-029 全部服务（Banner 左侧常驻面板）
 
-迁移自 testercase/智建网首页测试用例_Web+H5.xlsx「Web端测试用例」全部服务模块。
+迁移自 testercase/01_测试用例/智建网首页测试用例_Web+H5.xlsx「Web端测试用例」全部服务模块。
 本文件是「通用面板」类组件的第二个样板：与顶部导航同一套三层结构
 （注册表 all_services 段 → pages/components/all_services.py → 本文件断言）。
 

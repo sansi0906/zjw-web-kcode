@@ -326,7 +326,7 @@ page_obj.click_pagination_page("2")           # 精确文本匹配，不会误�
 ```text
 data/site/home_web.yaml / home_h5.yaml   ← 组件只读事实（唯一基线）
         ↓  tests/{web,h5}/test_*.py 只做断言，编号只写在 @case("WEB-xxx")
-testercase/智建网首页测试用例_Web+H5.xlsx  ← 用例标题/前置/步骤/期望（对外交付物）
+testercase/01_测试用例/智建网首页测试用例_Web+H5.xlsx  ← 用例标题/前置/步骤/期望（对外交付物）
         ↓
 reports/junit_*.xml  →  scripts/gen_bug_list.py  →  testercase/智建网首页BUG清单.xlsx
 ```
