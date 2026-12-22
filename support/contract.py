@@ -21,7 +21,8 @@ import time
 
 import allure
 
-PRICE_RE = re.compile(r"^\d[\d,]*(?:\.\d+)?\s*元\s*/\s*\S+$")
+PRICE_RE = re.compile(r"^¥?\s*\d[\d,]*(?:\.\d+)?\s*元\s*/\s*\S+$")
+PRICE_TEXT_RE = re.compile(r"^¥?\s*[\u4e00-\u9fa5A-Za-z0-9]{1,6}$")
 DATE_MD = re.compile(r"^\d{2}-\d{2}$")
 DATE_YMD = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 REGION_RE = re.compile(r"^[\u4e00-\u9fa5]{2,}(?:省|市|自治区)(?:[\u4e00-\u9fa5]{2,}(?:市|区|县|旗))?")
@@ -33,8 +34,11 @@ def assert_count_range(n: int, lo: int, hi: int, label: str) -> None:
 
 
 def assert_price(text: str, label: str) -> None:
-    """价格格式：3820.0元/吨 / 20.0元/套 / 260元/平米"""
-    assert PRICE_RE.match(text or ""), f"{label} 价格格式不符（应为「数字.小数 元/单位」）：{text!r}"
+    """价格格式：数字+「元/单位」，或需求允许的 1~6 字文字价格（面议/电联等）。"""
+    value = (text or "").strip()
+    assert PRICE_RE.match(value) or PRICE_TEXT_RE.match(value), (
+        f"{label} 价格格式不符（应为「数字 元/单位」或 1~6 字文字价格）：{text!r}"
+    )
 
 
 def assert_region(text: str, label: str) -> None:

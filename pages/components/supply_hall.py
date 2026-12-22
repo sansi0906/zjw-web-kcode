@@ -216,8 +216,9 @@ class SupplyLanding(SupplyBase):
                 });
                 const cards = [...s.querySelectorAll('article')].filter(vis).map(a => {
                   const al = lines(a);
-                  const price = al.find(x => /元\\s*\\//.test(x)) || '';
-                  const region = al.find(x => /省|市|区|县/.test(x) && !/元\\s*\\//.test(x)) || '';
+                  const isPrice = x => /元\\s*\\//.test(x) || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test(x.trim());
+                  const price = al.find(isPrice) || '';
+                  const region = al.find(x => /省|市|区|县/.test(x) && !isPrice(x)) || '';
                   const badges = al.filter(x => x !== al[0] && x !== price && x !== region);
                   return {title: al[0] || '', price, region, badges,
                           has_img: !!a.querySelector('img')};
@@ -257,8 +258,9 @@ class SupplyLanding(SupplyBase):
               const vis = e => {const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2;};
               return [...document.querySelectorAll('article')].filter(vis).map(a => {
                 const al = (a.innerText || '').split('\\n').map(x => x.trim()).filter(Boolean);
-                const price = al.find(x => /元\\s*\\//.test(x)) || '';
-                const region = al.find(x => /省|市|区|县/.test(x) && !/元\\s*\\//.test(x)) || '';
+                const isPrice = x => /元\\s*\\//.test(x) || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test(x.trim());
+                const price = al.find(isPrice) || '';
+                const region = al.find(x => /省|市|区|县/.test(x) && !isPrice(x)) || '';
                 return {title: al[0] || '', price, region,
                         badges: al.filter(x => x !== al[0] && x !== price && x !== region),
                         has_img: !!a.querySelector('img')};
@@ -480,8 +482,9 @@ class SupplyList(SupplyBase):
             """() => {const vis=e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2;};
               return [...document.querySelectorAll('article')].filter(vis).map(a=>{
                 const al=(a.innerText||'').split('\\n').map(x=>x.trim()).filter(Boolean);
-                const price=al.find(x=>/元\\s*\\//.test(x))||'';
-                const region=al.find(x=>/省|市|区|县/.test(x)&&!/元\\s*\\//.test(x))||'';
+                const isPrice = x => /元\\s*\\//.test(x) || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test(x.trim());
+                const price=al.find(isPrice)||'';
+                const region=al.find(x=>/省|市|区|县/.test(x)&&!isPrice(x))||'';
                 return {title: al[0]||'', price, region,
                         badges: al.filter(x=>x!==al[0]&&x!==price&&x!==region),
                         has_img: !!a.querySelector('img')};
@@ -587,7 +590,8 @@ class SupplyDetail(SupplyBase):
 
     def price(self) -> str:
         return self.page.evaluate(
-            """() => {const m=(document.body.innerText||'').match(/\\d[\\d,]*(?:\\.\\d+)?\\s*元\\s*\\/\\s*[^\\s\\n]+/);
+            """() => {const t=(document.body.innerText||'');
+                const m=t.match(/\\d[\\d,]*(?:\\.\\d+)?\\s*元\\s*\\/\\s*[^\\s\\n]+|(?:¥\\s*)?(?:面议|电联|详情电话咨询)/);
                 return m ? m[0] : '';}"""
         )
 
@@ -621,7 +625,7 @@ class SupplyDetail(SupplyBase):
                 if (i < 0) return [];
                 const out=[];
                 for (let j = i + 1; j < t.length; j++) {
-                  if (/元\\s*\\//.test(t[j])) out.push(t[Math.max(i + 1, j - 1)]);
+                  if (/元\\s*\\//.test(t[j]) || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test(t[j])) out.push(t[Math.max(i + 1, j - 1)]);
                   if (out.length >= 4) break;
                 }
                 return out;}"""

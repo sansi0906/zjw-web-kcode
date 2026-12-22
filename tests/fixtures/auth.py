@@ -79,6 +79,11 @@ def auth_state_h5(browser: Browser, request: pytest.FixtureRequest) -> Path:
     )
     try:
         page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        # H5 首屏由客户端渲染，登录入口可能晚于 domcontentloaded 挂载。
+        page.wait_for_function(
+            "() => document.body && document.body.innerText.includes('登录')",
+            timeout=15000,
+        )
         LoginModal(page).wait_for_h5_entry(timeout_ms=10000)
         login_h5(page, account=settings.test_account, code=settings.test_password)
         save_storage_state(page.context, AUTH_STATE_H5)

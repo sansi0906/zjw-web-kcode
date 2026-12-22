@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import re
 import time
 from urllib.parse import parse_qs, urlparse
 
@@ -138,24 +139,27 @@ class H5SupplyLanding(H5SupplyBase):
         return list(dict.fromkeys(got))
 
     def cards(self) -> list[dict]:
-        """商品卡 = 含「元/」的 button；两列网格，宽约 178"""
+        """商品卡 = 含数字价格或文字价格（面议/电联/详情电话咨询）的 button；两列网格，宽约 178"""
         return self.page.evaluate(
             """() => {const vis=e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2;};
-              return [...document.querySelectorAll('button')]
-                .filter(b=>vis(b) && /元\\s*\\//.test(b.innerText||''))
-                .map(b=>{const r=b.getBoundingClientRect();
+              const isPrice = x => /元\\s*\\//.test(x||'') || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test((x||'').trim());
+              return [...document.querySelectorAll('button')].filter(vis).map(b=>{
+                  const r=b.getBoundingClientRect();
                   const al=(b.innerText||'').split('\\n').map(x=>x.trim()).filter(Boolean);
-                  const price=al.find(x=>/元\\s*\\//.test(x))||'';
-                  const region=al.find(x=>/省|市|区|县/.test(x)&&!/元\\s*\\//.test(x))||'';
+                  const price=al.find(isPrice)||'';
+                  if(!price) return null;
+                  const region=al.find(x=>/省|市|区|县/.test(x)&&!isPrice(x))||'';
                   return {title: al[0]||'', price, region,
                           badges: al.filter(x=>x!==al[0]&&x!==price&&x!==region),
                           width: Math.round(r.width), height: Math.round(r.height),
-                          has_img: !!b.querySelector('img')};});}"""
+                          has_img: !!b.querySelector('img')};}).filter(Boolean);}"""
         )
 
     def open_card(self, index: int = 0) -> str:
         """点商品卡进详情——H5 是同页跳转，点完等 router 真正切到详情路由"""
-        card = self.page.locator("button").filter(has_text="元/").nth(index)
+        card = self.page.locator("button").filter(
+            has_text=re.compile(r"元\s*/|面议|电联|详情电话咨询")
+        ).nth(index)
         card = self.visible(card)
         card.click()
         deadline = time.monotonic() + 15
@@ -189,7 +193,8 @@ class H5SupplyList(H5SupplyBase):
         try:
             self.page.wait_for_function(
                 """() => document.querySelector('.n-pagination-item')
-                    || [...document.querySelectorAll('button')].some(b => /元\\s*\\//.test(b.innerText || ''))
+                    || [...document.querySelectorAll('button')].some(b => /元\\s*\\//.test(b.innerText || '')
+                         || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test((b.innerText || '').trim()))
                     || /暂无|没有找到|无数据|空空如也/.test(document.body.innerText || '')""",
                 timeout=15000,
             )
@@ -244,12 +249,13 @@ class H5SupplyList(H5SupplyBase):
     def items(self) -> list[dict]:
         return self.page.evaluate(
             """() => {const vis=e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2;};
-              return [...document.querySelectorAll('button')]
-                .filter(b=>vis(b) && /元\\s*\\//.test(b.innerText||''))
-                .map(b=>{const al=(b.innerText||'').split('\\n').map(x=>x.trim()).filter(Boolean);
-                  const price=al.find(x=>/元\\s*\\//.test(x))||'';
-                  const region=al.find(x=>/省|市|区|县/.test(x)&&!/元\\s*\\//.test(x))||'';
-                  return {title: al[0]||'', price, region};});}"""
+              const isPrice = x => /元\\s*\\//.test(x) || /^(?:¥\\s*)?(?:面议|电联|详情电话咨询)$/.test((x||'').trim());
+              return [...document.querySelectorAll('button')].filter(vis).map(b=>{
+                  const al=(b.innerText||'').split('\\n').map(x=>x.trim()).filter(Boolean);
+                  const price=al.find(isPrice)||'';
+                  if(!price) return null;
+                  const region=al.find(x=>/省|市|区|县/.test(x)&&!isPrice(x))||'';
+                  return {title: al[0]||'', price, region};}).filter(Boolean);}"""
         )
 
     def count(self) -> int:

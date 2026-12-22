@@ -25,6 +25,10 @@ def test_count_range_rejects_out_of_range() -> None:
 def test_price_region_date_formats() -> None:
     assert_price("3820.0元/吨", "价格")
     assert_price("260元/平米", "价格")
+    assert_price("¥260元/平米", "价格")
+    assert_price("面议", "价格")
+    assert_price("¥电联", "价格")
+    assert_price("详情电话咨询", "价格")
     assert_region("天津市天津市静海区", "地区")
     assert_region("山东省菏泽市曹县", "地区")
     assert_date("12-17", "日期")
@@ -34,7 +38,7 @@ def test_price_region_date_formats() -> None:
 @pytest.mark.parametrize(
     ("func", "value", "label"),
     [
-        (assert_price, "面议", "价格"),
+        (assert_price, "详情电话咨询啊", "价格"),
         (assert_region, "天津", "地区"),
         (assert_date, "2026/12/17", "日期"),
     ],
