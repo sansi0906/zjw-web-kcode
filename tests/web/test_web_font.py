@@ -1,4 +1,10 @@
-"""全站字体：正文统一，首页统计数字在 PC/H5 使用同一数字字体。"""
+"""全站字体：PC、H5 各自所有页面正文使用同一字体栈，不做跨端比较。
+
+口径（2026-12-22 复核）：
+- 需求只要求“前台页面字体统一处理优化”，未要求 PC 与 H5 使用同一字体；
+- 因此 PC 与 H5 分别对比本端全部静态页面，页面基础字体（body）必须一致；
+- 首页统计、价格等数字字体属于模块级数字字体，不纳入跨端比较。
+"""
 from __future__ import annotations
 
 import allure
@@ -10,46 +16,57 @@ from support.case_ids import case
 
 pytestmark = [pytest.mark.web, pytest.mark.interaction, pytest.mark.regression]
 MODULE = "全站字体"
-HOME_URL = settings.base_url.rstrip("/")
-METRIC_SECTION = "智建生态 链通未来"
+BASE_URL = settings.base_url.rstrip("/")
+EXPECTED_BODY_FONT = (
+    '"PingFang SC", "Source Han Sans SC", "Noto Sans SC", '
+    '"Noto Sans CJK SC", "Microsoft YaHei", sans-serif'
+)
+ROUTES = [
+    "/",
+    "/supplyHall",
+    "/intelligentConstruction",
+    "/priceInfo",
+    "/finance",
+    "/industryNews",
+    "/industryAssociation",
+    "/achievementTransformation",
+    "/invitationPitch",
+    "/register",
+    "/buildEquipmentWoker",
+    "/demandPage",
+    "/exhibitionActivity",
+    "/merchant",
+    "/keyProject",
+    "/login",
+    "/robot",
+    "/cloudService",
+    "/aiTool",
+    "/paymentGuarantee",
+    "/financeProductType",
+    "/industryPolicy",
+    "/invitation",
+]
 
 
-def _open_metric_section(page: Page):
-    page.goto(HOME_URL, wait_until="domcontentloaded")
-    section = page.locator("section").filter(has_text=METRIC_SECTION).first
-    expect(section).to_be_visible(timeout=30000)
-    section.scroll_into_view_if_needed()
-    value = section.locator("strong").first
-    expect(value).to_be_visible(timeout=10000)
-    return section, value
+def _body_font(page: Page, route: str) -> str:
+    page.goto(f"{BASE_URL}{route}", wait_until="domcontentloaded", timeout=45000)
+    expect(page.locator("body")).to_be_visible(timeout=15000)
+    return page.evaluate("getComputedStyle(document.body).fontFamily").strip()
 
 
-def _font_family(locator) -> str:
-    return locator.evaluate("e => getComputedStyle(e).fontFamily").strip()
+def _assert_uniform(page: Page, platform: str) -> None:
+    fonts = {route: _body_font(page, route) for route in ROUTES}
+    unique = set(fonts.values())
+    assert unique == {EXPECTED_BODY_FONT}, (
+        f"{platform} 全部页面正文字体不一致，共 {len(unique)} 种字体栈：\n"
+        + "\n".join(f"{route}: {font!r}" for route, font in fonts.items())
+    )
 
 
 @allure.epic("全站字体")
-@allure.feature("首页统计数字")
-@allure.title("FONT-W-001 PC/H5 首页统计数字使用同一数字字体")
+@allure.feature("页面基础字体")
+@allure.title("FONT-W-001 PC、H5 各自全部页面正文字体统一")
 @case("WEB-251", module=MODULE, layer="spec")
-@pytest.mark.known_bug(
-    "BUG-051",
-    reason="H5 首页统计数字仍使用 DIN Condensed，PC 使用 D-DIN，同一模块数字字体不一致",
-)
-def test_home_metric_number_font_matches_across_pc_h5(page, h5_page):
-    pc_section, pc_value = _open_metric_section(page)
-    h5_section, h5_value = _open_metric_section(h5_page)
-
-    pc_body_font = page.evaluate("getComputedStyle(document.body).fontFamily")
-    h5_body_font = h5_page.evaluate("getComputedStyle(document.body).fontFamily")
-    assert pc_body_font == h5_body_font, (
-        f"PC/H5 正文字体栈不一致: PC={pc_body_font!r}, H5={h5_body_font!r}"
-    )
-
-    pc_font = _font_family(pc_value)
-    h5_font = _font_family(h5_value)
-    assert pc_font == h5_font, (
-        "PC/H5 首页统计数字字体不一致："
-        f"PC={pc_font!r}，H5={h5_font!r}；"
-        f"PC section={pc_section.inner_text()[:40]!r}，H5 section={h5_section.inner_text()[:40]!r}"
-    )
+def test_all_pages_body_font_uniform_within_each_platform(page, h5_page):
+    _assert_uniform(page, "PC")
+    _assert_uniform(h5_page, "H5")

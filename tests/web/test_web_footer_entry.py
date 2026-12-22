@@ -45,10 +45,6 @@ def _assert_manager_opened(page: Page, entry) -> None:
 @allure.feature("PC")
 @allure.title("ENT-W-FOOT-01 PC 未登录点页脚企业入驻应弹登录窗")
 @case("WEB-243", module=MODULE, layer="flow")
-@pytest.mark.known_bug(
-    "BUG-050",
-    reason="未登录点页脚「企业入驻」直接进入 /register 企业注册页，未弹登录窗口",
-)
 def test_footer_enterprise_entry_pc_anonymous_shows_login(page):
     page.goto(BASE_URL, wait_until="domcontentloaded")
     _footer_entry_pc(page).click()
@@ -70,10 +66,6 @@ def test_footer_enterprise_entry_pc_logged_in_opens_manager(enterprise_page):
 @allure.feature("H5")
 @allure.title("ENT-H-FOOT-01 H5 未登录点页脚企业入驻应弹登录窗")
 @case("WEB-245", module=MODULE, layer="flow")
-@pytest.mark.known_bug(
-    "BUG-050",
-    reason="H5 未登录点页脚「企业入驻」直接进入 /register 企业注册页，未弹登录窗口",
-)
 def test_footer_enterprise_entry_h5_anonymous_shows_login(h5_page):
     h5_page.goto(BASE_URL, wait_until="domcontentloaded")
     _footer_entry_h5(h5_page).click()
