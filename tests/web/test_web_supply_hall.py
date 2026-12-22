@@ -798,13 +798,13 @@ def test_login_modal_fields(hall) -> None:
 
 
 @allure.story(MODULE)
-@allure.title("SUP-W-070 「企业入驻」进入注册页")
+@allure.title("SUP-W-070 「企业入驻」未登录弹登录窗")
 @case("SUP-W-070", module=MODULE, layer="flow")
 def test_enter_register(hall) -> None:
+    # 2026-12-22 前端 76ec096：未登录点「企业入驻」改为弹登录窗，不再跳 /register
     hall.page.get_by_text("企业入驻", exact=True).first.click()
-    settle_network(hall.page)
-    assert "/register" in hall.url(), f"未进入注册页: {hall.url()}"
-    assert_not_blank(hall.page, ["注册"], "注册页")
+    hall.page.locator(".n-modal").first.wait_for(state="visible", timeout=10000)
+    assert "/register" not in hall.url(), f"未登录不应进入注册页: {hall.url()}"
 
 
 @allure.story(MODULE)

@@ -103,7 +103,7 @@ def test_nav_jump_each_channel(nav, case_id, key) -> None:
 @case("WEB-011", module="顶部导航", layer="flow")
 def test_nav_hover_state(nav) -> None:
     colors = registry.site(SITE)["header"]["colors"]
-    item = registry.nav_items(SITE)[1]["text"]  # 供应大厅（非当前页）
+    item = next(i["text"] for i in registry.nav_items(SITE) if i["text"] == "供应大厅")
     assert nav.style_of(item)["color"] == colors["item"], "未悬停时颜色不是默认色"
 
     nav.hover(item)

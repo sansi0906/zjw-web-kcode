@@ -16,6 +16,7 @@ header:
     alt_text: 天津市建筑产业互联网平台
   nav:
     - {key: home, text: 首页, href: /}
+    - {key: ai_tool, text: 数字建造工具集, href: /aiTool}
     - {key: supply_hall, text: 供应大厅, href: /supplyHall}
     - {key: intelligent_construction, text: 智能建造, href: /intelligentConstruction}
     - {key: price_info, text: 价格信息, href: /priceInfo}
@@ -89,6 +90,7 @@ sections:
 # ==================== 路由（改版只改这里） ====================
 routes:
   home: /
+  ai_tool: /aiTool
   supply_hall: /supplyHall
   intelligent_construction: /intelligentConstruction
   price_info: /priceInfo
@@ -576,7 +578,7 @@ known_issues:
   - id: BUG-SMART-01
     case: [WEB-105]
     desc: 智能建造「AI数字工具集」卡片的标题按钮点击无响应（不开新标签、无提示）；卡内 3 个工具子项（建筑学长AI / EVAI建筑大师 / TransBIM）均可正常新标签跳转，其余 3 张卡跳转正常
-    decision: 仅保留「卡标题按钮无动作」一项，降为轻微/P3；3 个工具子项误判已撤销（WEB-091 转绿）
+    decision: 2026-12-22 前端 76ec096 已把卡标题改为 /aiTool 链接，WEB-105 转正常；本条保留为已修复记录
   - id: BUG-PUB-01
     case: [WEB-119]
     kind: 风险备注

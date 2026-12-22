@@ -60,12 +60,12 @@ def test_h5_smart_title_metrics(h5) -> None:
 @case("H5-031", module=MODULE, layer="spec")
 def test_h5_smart_ai_tools(h5) -> None:
     data = h5.smart()
-    btns = [b["t"] for b in data["buttons"]]
-    assert "AI数字工具集" in btns, f"缺 AI 数字工具集卡: {btns}"
-
-    # 2026-12-07 实测：H5 的三个工具是 <a>（外链），不是 <button>；文案带空格「建筑学长 AI」
+    # 2026-12-22 前端 76ec096：AI 卡标题由 button 改为 /aiTool 链接
     pool = data["buttons"] + data.get("links", [])
     names = {norm(x["t"]) for x in pool}
+    assert "AI数字工具集" in names, f"缺 AI 数字工具集卡: {[x['t'] for x in pool]}"
+    card = next(x for x in pool if norm(x["t"]) == "AI数字工具集")
+    assert card.get("href") == "/aiTool", f"AI 数字工具集卡 href 不符: {card}"
     tools = [x for x in pool if norm(x["t"]) in {"建筑学长AI", "EVAI建筑大师", "TransBIM"}]
     for tool in ("建筑学长AI", "EVAI建筑大师", "TransBIM"):
         assert tool in names, f"缺工具「{tool}」: {[x['t'] for x in pool][:12]}"

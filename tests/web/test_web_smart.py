@@ -201,7 +201,6 @@ def test_smart_card_item_click(floor, card_key, item_text) -> None:
 @allure.story(MODULE)
 @allure.title("WEB-105 智能建造-四卡可点击性验证")
 @case("WEB-105", module=MODULE, layer="flow")
-@pytest.mark.known_bug("BUG-SMART-01", reason="AI数字工具集卡标题按钮点击无响应（3 个工具子项正常）")
 def test_smart_cards_all_clickable(floor) -> None:
     for card in _cfg()["cards"]:
         url = floor.click_card_title(card["title"])

@@ -317,6 +317,13 @@ def test_footer_smart_links(footer, item) -> None:
 @case("WEB-220", module=MODULE, layer="flow")
 @pytest.mark.parametrize("item", _items("入驻平台"), ids=[i["text"] for i in _items("入驻平台")])
 def test_footer_join_links(footer, item) -> None:
+    if item["text"] == "企业入驻":
+        # 2026-12-22 前端 76ec096：未登录点「企业入驻」改为弹登录窗，不再跳 /register
+        footer.page.locator("footer span", has_text=item["text"]).first.click()
+        footer.page.locator(".n-modal").first.wait_for(state="visible", timeout=10000)
+        assert "/register" not in footer.page.url, f"未登录不应进入注册页: {footer.page.url}"
+        return
+
     url = footer.click_link(item["text"], expect=item["url"])
     assert item["url"] in url, f"「{item['text']}」跳转不符\n期望: {item['url']}\n实际: {url}"
     assert _status(footer.page, url) == 200, f"「{item['text']}」目标页非 200"
