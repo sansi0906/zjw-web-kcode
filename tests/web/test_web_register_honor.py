@@ -31,10 +31,6 @@ def _assert_honor_limit(page) -> None:
 @allure.feature("企业荣誉")
 @allure.title("ENT-W-HONOR-01 PC 企业荣誉上限 500 字")
 @case("WEB-249", module=MODULE, layer="spec")
-@pytest.mark.known_bug(
-    "BUG-049",
-    reason="PC 注册页企业荣誉 textarea maxlength 仍为 300，301~500 字被截断",
-)
 def test_register_honor_limit_pc(page):
     _assert_honor_limit(page)
 
@@ -43,9 +39,5 @@ def test_register_honor_limit_pc(page):
 @allure.feature("企业荣誉")
 @allure.title("ENT-H-HONOR-01 H5 企业荣誉上限 500 字")
 @case("WEB-250", module=MODULE, layer="spec")
-@pytest.mark.known_bug(
-    "BUG-049",
-    reason="H5 注册页企业荣誉 textarea maxlength 仍为 300，301~500 字被截断",
-)
 def test_register_honor_limit_h5(h5_page):
     _assert_honor_limit(h5_page)
