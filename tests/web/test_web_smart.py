@@ -8,7 +8,8 @@ WEB-087 ~ WEB-108 智能建造（22 条）
 已知缺陷：AI数字工具集卡的标题按钮点击无响应（3 个工具子项均可正常新标签跳转），
 其余 3 卡与 9 个子项都在新标签页正确跳转。
 
-未覆盖：WEB-107（指标与后台统计对账，需后台数据）。
+未覆盖：无。首页指标为静态配置，由 WEB-089 校验；库/接口真值对账见
+`tests/api/test_truth_consistency.py`。
 """
 from __future__ import annotations
 
@@ -234,13 +235,6 @@ def test_smart_cards_layout(floor) -> None:
         name="布局口径",
         attachment_type=allure.attachment_type.TEXT,
     )
-
-
-@allure.story(MODULE)
-@allure.title("WEB-107 智能建造-指标与后台统计一致")
-@case("WEB-107", module=MODULE, layer="code")
-def test_smart_stats_match_backend() -> None:
-    pytest.skip("需要后台统计接口对账，当前环境仅能验证首页展示值（见 WEB-089）")
 
 
 @allure.story(MODULE)

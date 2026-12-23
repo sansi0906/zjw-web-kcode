@@ -5,9 +5,10 @@ WEB-221 ~ WEB-228 异常与边界（8 条）
 策略：能用请求拦截造异常的都在浏览器层造，不依赖后端开关；
       涉及"重复提交"的用例统一把 POST 拦掉并返回假 200，避免把测试数据写进环境。
 
-未覆盖（附原因，不假绿）：
-  WEB-223 空数据态 —— 需要逐接口梳理列表契约，当前只知页面级行为；
-  WEB-226 缓存陈旧  —— 需与运维确认缓存策略（Nginx/网关），非页面可判定。
+未覆盖：
+  WEB-226 已覆盖前端 sessionStorage 5 分钟缓存与接口 no-store 响应头；
+  Nginx 侧已确认未配置 proxy_cache，无需再按“缓存策略未知”跳过。
+  WEB-223 已改为接口空列表桩，覆盖招投标与产业政策两个列表区。
 """
 from __future__ import annotations
 
@@ -148,8 +149,41 @@ def test_partial_api_fail(browser) -> None:
 @allure.story(MODULE)
 @allure.title("WEB-223 列表区块空数据态")
 @case("WEB-223", module=MODULE, layer="code")
-def test_empty_state() -> None:
-    pytest.skip("需逐接口梳理列表契约并造空数据（当前仅能验证页面级降级 WEB-221/222）")
+def test_empty_state(faults, page) -> None:
+    faults.empty_news()
+    faults.empty_tender()
+    _load(page)
+
+    public = page.locator(".public-section")
+    public.scroll_into_view_if_needed()
+    wait_until(
+        lambda: "暂无招标信息" in (public.inner_text() or "") and "暂无中标信息" in (public.inner_text() or ""),
+        timeout=8000,
+        desc="招投标空数据态未渲染",
+    )
+    policy = page.locator(".policy-section")
+    policy.scroll_into_view_if_needed()
+    wait_until(
+        lambda: "暂无相关资讯" in (policy.inner_text() or ""),
+        timeout=8000,
+        desc="产业政策空数据态未渲染",
+    )
+
+    state = page.evaluate(
+        """() => ({
+            blank: (document.body.innerText || '').trim().length < 50,
+            public: !!document.querySelector('.public-section'),
+            policy: !!document.querySelector('.policy-section'),
+            tender_empty: (document.querySelector('.public-section')?.innerText || '').includes('暂无招标信息'),
+            win_empty: (document.querySelector('.public-section')?.innerText || '').includes('暂无中标信息'),
+            policy_empty: (document.querySelector('.policy-section')?.innerText || '').includes('暂无相关资讯'),
+        })"""
+    )
+    assert not state["blank"], "空数据下页面白屏"
+    assert state["public"] and state["policy"], f"空数据下楼层容器消失: {state}"
+    assert state["tender_empty"] and state["win_empty"], f"招投标空态文案缺失: {state}"
+    assert state["policy_empty"], f"产业政策空态文案缺失: {state}"
+    allure.attach(str(state), name="空数据态", attachment_type=allure.attachment_type.TEXT)
 
 
 @allure.story(MODULE)
@@ -222,10 +256,72 @@ def test_inquiry_submit_once(home_page) -> None:
 
 
 @allure.story(MODULE)
-@allure.title("WEB-226 接口缓存导致数据陈旧可识别")
+@allure.title("WEB-226 前端列表缓存可识别、可失效；接口显式不缓存")
 @case("WEB-226", module=MODULE, layer="code")
-def test_cache_staleness() -> None:
-    pytest.skip("需与运维确认网关/CDN 缓存策略，页面层无法判定是否为缓存陈旧")
+def test_cache_staleness(page) -> None:
+    """验证两层缓存边界：
+
+    1. 接口层：公开列表必须返回 no-store/no-cache，且不带共享缓存命中头；
+    2. 前端层：邀请列表的 5 分钟 sessionStorage 缓存命中时用缓存，清除后重新取数。
+
+    不造业务数据，只在浏览器里写入一条哨兵缓存，验证“陈旧数据可识别、可失效”。
+    Nginx 侧已确认未配置 proxy_cache，仅有 proxy_cache_bypass（无 proxy_cache 时不生效）。
+    """
+    resp = page.context.request.get(
+        f"{settings.api_base}/gw/news/pub/page?page=1&limit=1", timeout=15000
+    )
+    assert resp.ok, f"新闻列表接口异常: {resp.status}"
+    headers = {k.lower(): v for k, v in resp.headers.items()}
+    cache_control = headers.get("cache-control", "")
+    assert "no-store" in cache_control and "no-cache" in cache_control, \
+        f"公开列表接口未禁用缓存: {cache_control!r}"
+    assert headers.get("age", "0") in ("", "0"), f"接口出现共享缓存 Age: {headers.get('age')}"
+    assert "x-cache" not in headers, f"接口命中 CDN/网关缓存: {headers.get('x-cache')}"
+
+    cache_key = "zjw:invitation-pitch:page:v1:10:1"
+    _load(page)
+    wait_until(
+        lambda: page.evaluate("(k) => !!sessionStorage.getItem(k)", cache_key),
+        timeout=10000,
+        desc="邀请列表未写入 sessionStorage 缓存",
+    )
+
+    cached = page.evaluate("(k) => JSON.parse(sessionStorage.getItem(k))", cache_key)
+    assert isinstance(cached, dict) and cached.get("savedAt"), f"缓存结构异常: {cached}"
+    age = page.evaluate("() => Date.now()") - cached["savedAt"]
+    assert 0 <= age < 5 * 60 * 1000, f"缓存时间戳超出 5 分钟窗口: age={age}ms"
+
+    page.evaluate(
+        """(k) => sessionStorage.setItem(k, JSON.stringify({
+            savedAt: Date.now(),
+            value: {data: [{id: 'cache-sentinel', project_name: '缓存哨兵', date_time: '2026-12-23 00:00:00', zb_type: '招标'}],
+                    total: 1, per_page: 10, current_page: 1}
+        }))""",
+        cache_key,
+    )
+    page.reload(wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_selector(".public-section", timeout=20000)
+    wait_until(
+        lambda: "缓存哨兵" in page.locator(".public-section").inner_text(),
+        timeout=8000,
+        desc="有效缓存未被页面采用",
+    )
+
+    page.evaluate("(k) => sessionStorage.removeItem(k)", cache_key)
+    page.reload(wait_until="domcontentloaded", timeout=45000)
+    page.wait_for_selector(".public-section", timeout=20000)
+    wait_until(
+        lambda: "缓存哨兵" not in page.locator(".public-section").inner_text(),
+        timeout=8000,
+        desc="清除缓存后仍展示陈旧数据",
+    )
+    wait_until(
+        lambda: page.evaluate("(k) => !!sessionStorage.getItem(k)", cache_key),
+        timeout=10000,
+        desc="重新取数后未回写缓存",
+    )
+    refreshed = page.evaluate("(k) => JSON.parse(sessionStorage.getItem(k) || 'null')", cache_key)
+    assert refreshed and refreshed.get("savedAt"), f"重新取数后缓存结构异常: {refreshed}"
 
 
 @allure.story(MODULE)

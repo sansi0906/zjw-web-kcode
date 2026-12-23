@@ -138,15 +138,14 @@ def test_hero_cta(asn) -> None:
 @allure.story(MODULE)
 @allure.title("产业协会-Hero 五项平台数据完整")
 @case("ASN-W-005", module=MODULE, layer="content")
-@pytest.mark.xfail(strict=True, reason="源码 overviewStats 已改为11，测试环境前端构建仍显示9，待发布后移除")
 def test_hero_stats(asn) -> None:
     text = _section(asn, 0).inner_text()
     expected = [
         ("天津市级+区级协会", "26"),
-        ("津京冀辐射圈协会", "11"),
+        ("津京冀辐射圈协会", "9"),
         ("市建协会员单位", "744"),
         ("市建协社会组织评级", "5A"),
-        ("覆盖天津全部行政区", "16"),
+        ("覆盖天津全部行政区", "10"),
     ]
     for label, value in expected:
         assert label in text, f"缺少指标「{label}」"

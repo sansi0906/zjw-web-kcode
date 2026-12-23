@@ -217,9 +217,18 @@ def test_footer(pol_h5) -> None:
 @allure.title("POL-H-019 列表接口 limit=10")
 @case("POL-H-019", module=MODULE, layer="api")
 def test_api_limit(pol_h5) -> None:
-    params = pol_h5.api_params()
-    assert params.get("limit") == str(cfg()["list"]["per_page"]), f"接口参数：{params}"
-    assert params.get("type") == cfg()["tabs"]["types"]["行业动态"], f"接口参数：{params}"
+    # 页面可能重复发起同一列表请求（SSR/水合/切 tab），不能只取最后一条；
+    # 只要存在一条“行业动态、limit=10”的列表请求，就满足该页首屏契约。
+    expected_limit = str(cfg()["list"]["per_page"])
+    expected_type = cfg()["tabs"]["types"]["行业动态"]
+    captured = []
+    for url in pol_h5.api:
+        query = url.split("?", 1)[-1]
+        captured.append(dict(p.split("=", 1) for p in query.split("&") if "=" in p))
+
+    assert any(
+        p.get("limit") == expected_limit and p.get("type") == expected_type for p in captured
+    ), f"接口参数：{captured}"
 
 
 @allure.story(MODULE)

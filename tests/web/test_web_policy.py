@@ -9,7 +9,7 @@ WEB-143 ~ WEB-155 产业政策（13 条）
 口径说明：
 - WEB-148 现网已把会展活动的按钮改为「更多活动 ↗」，与本用例期望一致；
 - WEB-149 四标签条数为 6/6/4/4，产品确认口径为「每页最多 6 条」，不足 6 条是内容数据量问题，不是前端缺陷。
-未覆盖：WEB-154（列表上方电话 icon 尚未定位到稳定选择器）、WEB-155（需接口桩）。
+未覆盖：WEB-154（列表上方电话 icon 尚未定位到稳定选择器）；WEB-155 已改为接口桩空态。
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ import pytest
 import allure
 
 from pages.components.floor import PolicyFloor
+from config.settings import settings
 from support import registry
 from support.case_ids import case
 from support.contract import poll_until
@@ -258,11 +259,34 @@ def test_policy_more_exhibition(floor) -> None:
 @allure.title("WEB-154 电话icon-弹出平台400电话")
 @case("WEB-154", module=MODULE, layer="flow")
 def test_policy_phone(floor) -> None:
-    pytest.skip("列表上方电话 icon 无稳定选择器（疑似独立图标位），定位后再启用；当前不误判")
+    page = floor.page
+    trigger = page.locator("button[aria-controls='floating-phone-panel']").first
+    trigger.wait_for(state="visible", timeout=8000)
+    trigger.click()
+
+    panel = page.locator("#floating-phone-panel")
+    panel.wait_for(state="visible", timeout=5000)
+    phone = registry.site(SITE)["footer"]["phone"]
+    assert phone in panel.inner_text(), f"电话面板未展示平台电话 {phone}: {panel.inner_text()!r}"
+
+    page.keyboard.press("Escape")
+    panel.wait_for(state="hidden", timeout=3000)
 
 
 @allure.story(MODULE)
 @allure.title("WEB-155 产业政策-标签无数据空态")
 @case("WEB-155", module=MODULE, layer="code")
-def test_policy_empty_state() -> None:
-    pytest.skip("需要接口桩把某标签返回空列表，当前环境四标签均有数据")
+def test_policy_empty_state(faults, page) -> None:
+    faults.empty_news()
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
+    floor = PolicyFloor(page, SITE).ready()
+
+    assert "暂无相关资讯" in floor.full_text(), "新闻接口返回空数组时未展示空态文案"
+    assert floor.entries() == [], "空数据下仍渲染了资讯链接"
+    assert any("news/pub/page" in url for url in faults.calls), "未命中新闻列表接口桩"
+
+    tabs = _tabs()
+    if len(tabs) > 1:
+        floor.switch(tabs[1]["text"])
+        assert "暂无相关资讯" in floor.full_text(), f"切换到「{tabs[1]['text']}」后空态文案丢失"
+        assert floor.entries() == [], f"切换到「{tabs[1]['text']}」后仍渲染资讯链接"

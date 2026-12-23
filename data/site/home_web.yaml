@@ -156,10 +156,10 @@ platform:
   selector: ".platform-section"
   heading: {title: 智建生态 链通未来, subtitle: 打通建筑产业链 助力行业新发展}
   metrics:
-    - {name: 平台入驻企业, value: "2,860", unit: 家}
-    - {name: 在架商品SKU, value: "12,400", unit: 个}
-    - {name: 入库劳务人员, value: "38,600", unit: 人}
-    - {name: 累计成交订单, value: "56,200", unit: 单}
+    - {name: 平台入驻企业, value: "820", unit: 家}
+    - {name: 在架商品SKU, value: "25,400", unit: 个}
+    - {name: 入库劳务人员, value: "90,356", unit: 人}
+    - {name: 累计成交订单, value: "36,200", unit: 单}
     - {name: 平台AI工具, value: "128", unit: 个}
     - {name: 生态合作伙伴, value: "200", unit: "+"}
   card: {active_width: 420, compact_width: 190, height: 210, gap: 14, count: 6}

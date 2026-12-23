@@ -6,7 +6,8 @@ WEB-056 ~ WEB-086 产业链供需对接（31 条）
 + .featured-supply（4 项统计）+ 5 个 .featured-category（精选品类）+ 查看全部 ↗。
 所有跳转都是 window.open 新标签页，断言方式为"点开新标签读 URL"。
 
-未覆盖：WEB-084（需供应大厅总数接口口径）、WEB-086（需可控接口桩）。
+未覆盖：无。首页统计为静态配置，由 WEB-076 校验；供应大厅总数与库/接口真值对账见
+`tests/api/test_truth_consistency.py`。WEB-086 已改为资讯接口失败降级桩。
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import pytest
 import allure
 
 from pages.components.floor import SupplyFloor
+from config.settings import settings
 from support import registry
 from support.case_ids import case, case_seq
 from support.contract import poll_until
@@ -208,13 +210,6 @@ def test_supply_view_all(floor) -> None:
 # ==================== 数据 / 交互 / 异常 ====================
 
 @allure.story(MODULE)
-@allure.title("WEB-084 在售数量与供应大厅实际总数一致")
-@case("WEB-084", module=MODULE, layer="code")
-def test_supply_stock_matches_hall() -> None:
-    pytest.skip("需要供应大厅列表总数接口口径，首页只展示静态配置值，无法在当前环境对账")
-
-
-@allure.story(MODULE)
 @allure.title("WEB-085 品类卡与标签悬停态")
 @case("WEB-085", module=MODULE, layer="flow")
 def test_supply_hover_state(floor) -> None:
@@ -226,8 +221,18 @@ def test_supply_hover_state(floor) -> None:
 
 
 @allure.story(MODULE)
-@allure.title("WEB-086 接口无数据或失败时降级")
+@allure.title("WEB-086 资讯接口失败时静态楼层仍可用")
 @case("WEB-086", module=MODULE, layer="code")
-def test_supply_degrade() -> None:
-    pytest.skip("需要可控接口桩（mock 楼层接口返回空/失败），当前环境未提供")
+def test_supply_degrade(faults, page) -> None:
+    faults.fail_news()
+    faults.fail_tender()
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
+    floor = SupplyFloor(page, SITE).ready()
+
+    assert faults.calls, "未触发任何接口故障，用例没有真正覆盖降级"
+    assert "产业链供需对接" in floor.full_text(), "资讯接口失败后供需对接楼层消失"
+    assert len(floor.group_cards()) == 4, f"资讯接口失败后品类卡数量异常: {len(floor.group_cards())}"
+    stats = floor.stats()
+    assert len(stats) == 4, f"资讯接口失败后统计条数量异常: {stats}"
+    assert all(item["value"] for item in stats), f"统计条数值为空: {stats}"
 

@@ -8,7 +8,8 @@ WEB-051 ~ WEB-055 平台数据指标（智建生态 链通未来）
 
 口径说明：用例原写「横向 6 等分」，实测为 1 大 + 5 小（手风琴），
 按实测断言并登记 DISC-PLATFORM-01，等设计确认是否改等分。
-未覆盖：WEB-053（需后台统计口径）。
+未覆盖：无。首页指标为静态配置，由 WEB-051/052 校验；库/接口真值对账见
+`tests/api/test_truth_consistency.py`。
 """
 from __future__ import annotations
 
@@ -111,13 +112,6 @@ def test_platform_values(widget) -> None:
         assert b["uy"] >= b["sy"], f"「{b['name']}」单位不在数值下方: {b}"
         assert b["ur"] <= b["card_right"] + 1, f"「{b['name']}」单位被卡片右缘裁切"
         assert b["uy"] <= b["card_bottom"], f"「{b['name']}」单位溢出卡片底部"
-
-
-@allure.story(MODULE)
-@allure.title("WEB-053 平台指标-与后台统计口径一致")
-@case("WEB-053", module=MODULE, layer="code")
-def test_platform_matches_backend() -> None:
-    pytest.skip("需要管理后台统计口径（首页为静态配置值），当前环境无后台统计入口凭据")
 
 
 @allure.story(MODULE)

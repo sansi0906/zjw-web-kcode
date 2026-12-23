@@ -31,3 +31,6 @@ jobs:
 
       - name: Collect all tests
         run: python -m pytest --collect-only -q -p no:rerunfailures
+
+      - name: Case ID gate
+        run: python scripts/check_case_id_gate.py

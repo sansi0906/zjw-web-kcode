@@ -53,10 +53,10 @@ metrics:
   layout: two_columns      # 2 列 × 3 行
   card_box: [119, 50]
   items:
-    - {label: 平台入驻企业, value: "2,860", unit: 家}
-    - {label: 在架商品SKU, value: "12,400", unit: 个}
-    - {label: 入库劳务人员, value: "38,600", unit: 人}
-    - {label: 累计成交订单, value: "56,200", unit: 单}
+    - {label: 平台入驻企业, value: "820", unit: 家}
+    - {label: 在架商品SKU, value: "25,400", unit: 个}
+    - {label: 入库劳务人员, value: "90,356", unit: 人}
+    - {label: 累计成交订单, value: "36,200", unit: 单}
     - {label: 平台AI工具, value: "128", unit: 个}
     - {label: 生态合作伙伴, value: "200", unit: "+"}
 

@@ -7,7 +7,7 @@ WEB-109 ~ WEB-125 公共信息服务（17 条）
 右「中标信息公示」5 条（detail/20/），日期 MM-DD，行高 41。
 
 已知口径：BUG-PUB-01 —— 改版说明本期无中标页，但线上仍展示「中标信息公示」。
-未覆盖：WEB-124（需空数据环境）。
+未覆盖：无；WEB-124 已改为接口空列表桩。
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import pytest
 import allure
 
 from pages.components.floor import PublicFloor
+from config.settings import settings
 from support import registry
 from support.case_ids import case, case_seq
 from support.content import assert_text
@@ -219,8 +220,17 @@ def test_public_date_format(floor) -> None:
 @allure.story(MODULE)
 @allure.title("WEB-124 列表无数据时展示空态")
 @case("WEB-124", module=MODULE, layer="code")
-def test_public_empty_state() -> None:
-    pytest.skip("需要构造空数据环境（接口返回空列表），当前环境两条列表均有数据")
+def test_public_empty_state(faults, page) -> None:
+    faults.empty_tender()
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
+    floor = PublicFloor(page, SITE).ready()
+
+    text = floor.full_text()
+    assert "暂无招标信息" in text, "招标列表空数据时未展示「暂无招标信息」"
+    assert "暂无中标信息" in text, "中标列表空数据时未展示「暂无中标信息」"
+    assert floor.entries("tender") == [], "招标空数据下仍渲染了条目"
+    assert floor.entries("win") == [], "中标空数据下仍渲染了条目"
+    assert any("invitation-pitch/page" in url for url in faults.calls), "未命中招投标列表接口桩"
 
 
 @allure.story(MODULE)

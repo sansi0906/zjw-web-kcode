@@ -33,6 +33,8 @@ from tests.fixtures.browser import (  # noqa: E402,F401
     page,
 )
 from tests.fixtures.data import factory  # noqa: E402,F401
+from tests.fixtures.faults import faults  # noqa: E402,F401
+from tests.fixtures.truth import truth  # noqa: E402,F401
 from tests.hooks import (  # noqa: E402,F401
     pytest_addoption,
     pytest_collection_modifyitems,

@@ -119,11 +119,15 @@ python scripts/yaml_impact.py --base origin/main --head HEAD
 ruff check .
 pyright
 python -m pytest tests/unit -q
+python scripts/check_case_id_gate.py
+python scripts/check_endpoint_coverage.py
 pre-commit run --all-files
 ```
 
 - `ruff` 覆盖全仓；`pyright` 覆盖 `config/`、`support/`、`pages/`、`tests/unit`、`tests/web`、`tests/h5`。
-- CI 在 `.github/workflows/quality.yml`：ruff + pyright + 单测 + 全量 collect。
+- CI 在 `.github/workflows/quality.yml`：ruff + pyright + 单测 + 全量 collect + case_id 增量门禁。
+- `check_case_id_gate.py`：存量 717 条未挂编号入 `config/case_id_allowlist.txt`，只拦截新增未挂编号；维护者用 `--update` 更新基线，不要手工往里加新用例。
+- `check_endpoint_coverage.py`：以 OpenAPI `/v3/api-docs` 为端点真值，存量 515 个端点入 `config/endpoint_baseline.json`；新增端点必须用 `@pytest.mark.endpoint("GET", "/gw/...")` 声明覆盖。该脚本依赖内网 OpenAPI，放在内网 CI / 发版前执行。
 - 本地提交前可启用 `pre-commit install`。
 
 ## 报告与产物
