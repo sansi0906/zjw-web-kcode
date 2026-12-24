@@ -31,10 +31,10 @@ from config.settings import settings  # noqa: E402
 BASELINE = ROOT / "config" / "endpoint_baseline.json"
 METHODS = {"get", "post", "put", "delete", "patch"}
 MARKER_RE = re.compile(
-    r"""@pytest\.mark\.endpoint\(\s*["'](?P<method>[A-Za-z]+)["']\s*,\s*["'](?P<path>[^"']+)["']"""
+    r"""(?:@)?pytest\.mark\.endpoint\(\s*["'](?P<method>[A-Za-z]+)["']\s*,\s*["'](?P<path>[^"']+)["']"""
 )
 SINGLE_MARKER_RE = re.compile(
-    r"""@pytest\.mark\.endpoint\(\s*["'](?P<value>[A-Za-z]+\s+/[^"']+)["']"""
+    r"""(?:@)?pytest\.mark\.endpoint\(\s*["'](?P<value>[A-Za-z]+\s+/[^"']+)["']"""
 )
 
 

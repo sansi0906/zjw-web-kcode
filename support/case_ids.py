@@ -22,7 +22,7 @@ _BOARD_PREFIX_PATTERN = "|".join(BOARD_PREFIXES)
 
 CASE_ID_RE = re.compile(
     rf"(?:WEB|H5)-\d{{3}}|(?:{_BOARD_PREFIX_PATTERN})-[WH]-\d{{3}}|"
-    r"(?:PERM|PUB|SEC)-\d{3}"
+    r"(?:PERM|PUB|SEC|API)-\d{3}"
 )
 
 

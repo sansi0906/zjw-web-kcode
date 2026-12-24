@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -25,11 +26,33 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import openpyxl  # noqa: E402
+import yaml  # noqa: E402
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side  # noqa: E402
 from openpyxl.utils import get_column_letter  # noqa: E402
 
 from support import boards  # noqa: E402
 from support.case_ids import scan_implemented_ids  # noqa: E402
+
+LEGACY = ROOT / "config" / "legacy_cases.yaml"
+BOARD_ID_RE = re.compile(rf"^(?:{boards.id_regex()})$")
+CROSS_BOARD_IDS = {"H5-999"}  # 支撑代码里的示例编号，不是真实用例
+
+
+def is_board_case_id(cid: str) -> bool:
+    """只有板块用例表的编号才参与孤儿判定；PERM/PUB/SEC/API 属跨板块用例。"""
+    return cid not in CROSS_BOARD_IDS and bool(BOARD_ID_RE.fullmatch(cid))
+
+
+def load_legacy() -> dict[str, str]:
+    """已下线/已合并的历史编号；对账时不计入未实现。"""
+    if not LEGACY.exists():
+        return {}
+    payload = yaml.safe_load(LEGACY.read_text(encoding="utf-8")) or {}
+    return {
+        str(item["id"]).strip(): str(item.get("reason") or "").strip()
+        for item in payload.get("cases") or []
+        if item.get("id")
+    }
 
 
 def out_file(board: dict) -> Path:
@@ -103,23 +126,26 @@ def write_xlsx(board: dict, cases: list[dict], impl: dict[str, list[str]]) -> No
 
 
 def check(board: dict, impl: dict[str, list[str]], write: bool,
-          all_ids: set[str] | None = None) -> tuple[int, int]:
-    cases = load_cases(board)
-    if not cases:
+          all_ids: set[str] | None = None,
+          legacy: dict[str, str] | None = None) -> int:
+    legacy = legacy or {}
+    raw_cases = load_cases(board)
+    if not raw_cases:
         print(f"  {board['name']}: 用例表缺失或为空（{boards.case_file(board)}）")
-        return 0, 0
+        return 0
 
+    retired = [c for c in raw_cases if c["id"] in legacy]
+    cases = [c for c in raw_cases if c["id"] not in legacy]
     case_ids = {c["id"] for c in cases}
     done = sorted(impl.keys() & case_ids)
     missing = [c for c in cases if c["id"] not in impl]
-    # 孤儿编号必须按“全部板块的用例表全集”判定，否则会互相误报
-    orphan = sorted(impl.keys() - (all_ids if all_ids is not None else case_ids))
 
     by_side = Counter()
     for c in cases:
         by_side[(c["side"], "done" if c["id"] in impl else "todo")] += 1
 
-    print(f"  {board['name']}: 共 {len(cases)} 条，已实现 {len(done)}，未实现 {len(missing)}")
+    retired_note = f"（已下线/已合并 {len(retired)}）" if retired else ""
+    print(f"  {board['name']}: 共 {len(cases)} 条{retired_note}，已实现 {len(done)}，未实现 {len(missing)}")
     for side in ("Web", "H5"):
         print(f"    {side}: 已实现 {by_side[(side, 'done')]} / 待实现 {by_side[(side, 'todo')]}")
     if missing:
@@ -127,11 +153,12 @@ def check(board: dict, impl: dict[str, list[str]], write: bool,
             print(f"    未实现 · {mod}: {n}")
         print("    清单:", ", ".join(m["id"] for m in missing[:12]),
               "…" if len(missing) > 12 else "")
-    if orphan:
-        print(f"    [警告] 孤儿编号（代码有、用例表无）: {', '.join(orphan)}")
+    if retired:
+        print("    已下线:", ", ".join(c["id"] for c in retired[:12]),
+              "…" if len(retired) > 12 else "")
     if write:
         write_xlsx(board, cases, impl)
-    return len(missing), len(orphan)
+    return len(missing)
 
 
 def main() -> int:
@@ -142,6 +169,7 @@ def main() -> int:
     args = ap.parse_args()
 
     impl = scan_implemented_ids()
+    legacy = load_legacy()
     targets = [boards.get(args.board)] if args.board else boards.active_boards()
     all_ids: set[str] = set()
     for b in targets:
@@ -149,11 +177,12 @@ def main() -> int:
 
     print("=" * 62)
     total_missing = 0
-    total_orphan = 0
     for board in targets:
-        m, o = check(board, impl, args.write, all_ids)
-        total_missing += m
-        total_orphan += o
+        total_missing += check(board, impl, args.write, all_ids, legacy)
+    orphan = sorted(cid for cid in impl.keys() - all_ids if is_board_case_id(cid))
+    total_orphan = len(orphan)
+    if orphan:
+        print(f"[警告] 孤儿编号（代码有、用例表无）: {', '.join(orphan)}")
     print("=" * 62)
     print(f"合计：未实现 {total_missing}，孤儿编号 {total_orphan}")
 

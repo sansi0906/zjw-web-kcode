@@ -175,7 +175,19 @@ def test_service_desc(asn) -> None:
 @allure.title("产业协会-会员特色服务配图全部加载")
 @case("ASN-W-008", module=MODULE, layer="ui")
 def test_service_images(asn) -> None:
-    imgs = _section(asn, 1).locator("img")
+    section = _section(asn, 1)
+    section.scroll_into_view_if_needed()
+    settle_network(asn)
+    asn.wait_for_function(
+        """() => {
+            const s = document.querySelectorAll('section')[1];
+            if (!s) return false;
+            const imgs = [...s.querySelectorAll('img')];
+            return imgs.length >= 8 && imgs.every(i => i.complete && i.naturalWidth > 0);
+        }""",
+        timeout=20000,
+    )
+    imgs = section.locator("img")
     assert len(imgs.all()) >= 8, f"服务区图片数：{len(imgs.all())}"
     broken = imgs.evaluate_all("els => els.filter(e => e.naturalWidth === 0).map(e => e.getAttribute('src'))")
     assert not broken, f"图片未加载：{broken}"

@@ -9,7 +9,7 @@ from support.case_ids import CASE_ID_RE, apply_case_ids, case, case_seq
 
 
 def test_case_id_pattern_accepts_supported_prefixes() -> None:
-    for cid in ("WEB-001", "H5-999", "SUP-W-001", "IC-H-012", "PERM-003", "PUB-001", "SEC-010"):
+    for cid in ("WEB-001", "H5-999", "SUP-W-001", "IC-H-012", "PERM-003", "PUB-001", "SEC-010", "API-001"):
         assert CASE_ID_RE.fullmatch(cid), cid
 
 
