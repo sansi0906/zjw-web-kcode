@@ -132,15 +132,12 @@ def test_techs(ic) -> None:
 
 
 @allure.story(MODULE)
-@allure.title("IC-H-011 技术产品卡点击打开外链")
+@allure.title("IC-H-011 技术产品卡点击触发正确外链")
 @case("IC-H-011", module=MODULE, layer="flow")
 def test_tech_click(ic) -> None:
-    url = ic.click_tech(0)
-    assert url, "H5 点击技术产品卡未打开页面"
+    url = ic.tech_target(0)
+    assert url, "H5 点击技术产品卡未触发外链"
     assert cfg()["techs"]["click_host"] in url, f"外链域名不符：{url[:60]}"
-    for pg in ic.page.context.pages:
-        if cfg()["techs"]["click_host"] in pg.url:
-            pg.close()
 
 
 @allure.story(MODULE)

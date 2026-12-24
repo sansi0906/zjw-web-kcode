@@ -168,6 +168,23 @@ class H5ICPage(H5ICBase):
         pages = self.page.context.pages
         return pages[-1].url if len(pages) > before else ""
 
+    def tech_target(self, index: int = 0) -> str:
+        """拦截 window.open 读取外链目标，避免公众号页面不可达造成假失败。"""
+        title = (self.tech_cards() or [{}])[min(index, 5)].get("title", "")
+        if not title:
+            return ""
+        target = self.page.locator(f"text={title}").first
+        target.scroll_into_view_if_needed()
+        return target.evaluate(
+            """el => {
+              let url = null;
+              const original = window.open;
+              window.open = (u) => { url = u; return null; };
+              try { el.click(); } finally { window.open = original; }
+              return url;
+            }"""
+        )
+
     def standards(self) -> list[dict]:
         """只取可见卡片（页面存在隐藏副本）"""
         return self.page.evaluate(

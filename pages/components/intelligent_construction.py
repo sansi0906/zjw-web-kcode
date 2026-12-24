@@ -357,6 +357,23 @@ class ICMorePage(ICBase):
             return ""
         return self._open_popup(self.page.locator(f"text={names[0]}").first)
 
+    def click_first_target(self) -> str:
+        """拦截 window.open 读取企业外链目标，避免公众号页面不可达造成假失败。"""
+        names = self.item_names()
+        if not names:
+            return ""
+        target = self.page.locator(f"text={names[0]}").first
+        target.scroll_into_view_if_needed()
+        return target.evaluate(
+            """el => {
+              let url = null;
+              const original = window.open;
+              window.open = (u) => { url = u; return null; };
+              try { el.click(); } finally { window.open = original; }
+              return url;
+            }"""
+        )
+
     def search(self, kw: str) -> None:
         inp = self.page.locator("input").first
         inp.fill(kw)

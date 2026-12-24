@@ -438,8 +438,15 @@ def test_detail_date(std_detail) -> None:
 @allure.title("IC-W-034 详情正文以长图承载且不少于 5 段")
 @case("IC-W-034", module=MODULE, layer="spec")
 def test_detail_body_images(std_detail) -> None:
+    min_count = cfg()["standard_detail"]["body_images_min"]
     imgs = std_detail.body_images()
-    assert len(imgs) >= cfg()["standard_detail"]["body_images_min"], f"正文图段数不足：{len(imgs)}"
+    for _ in range(20):
+        if len(imgs) >= min_count:
+            break
+        std_detail.page.evaluate("() => window.scrollBy(0, 700)")
+        std_detail.page.wait_for_timeout(400)
+        imgs = std_detail.body_images()
+    assert len(imgs) >= min_count, f"正文图段数不足：{len(imgs)}"
 
 
 @allure.story(MODULE)
@@ -534,15 +541,12 @@ def test_ent_more_names(ent_more) -> None:
 
 
 @allure.story(MODULE)
-@allure.title("IC-W-044 企业条目点击打开企业介绍外链")
+@allure.title("IC-W-044 企业条目点击触发企业介绍外链")
 @case("IC-W-044", module=MODULE, layer="flow")
 def test_ent_more_click(ent_more) -> None:
-    url = ent_more.click_first_item()
-    assert url, "点击企业条目未打开任何页面"
+    url = ent_more.click_first_target()
+    assert url, "点击企业条目未触发任何外链"
     assert cfg()["enterprise_more"]["click_host"] in url, f"企业外链域名不符：{url[:60]}"
-    for pg in ent_more.page.context.pages:
-        if cfg()["enterprise_more"]["click_host"] in pg.url:
-            pg.close()
 
 
 @allure.story(MODULE)
