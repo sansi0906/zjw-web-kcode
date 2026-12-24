@@ -43,6 +43,8 @@ def norm_path(path: str) -> str:
     path = path.split("?", 1)[0]
     path = re.sub(r"\{[^}]+\}", "{x}", path)
     path = re.sub(r"\$\{[^}]+\}", "{x}", path)
+    # 状态/类型等数字路径段与基线里的 {x} 对齐，例如 /news/enable/1/0。
+    path = re.sub(r"/(\d+)(?=/|$)", "/{x}", path)
     path = re.sub(r"/+", "/", path).rstrip("/")
     return path or "/"
 

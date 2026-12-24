@@ -8,6 +8,8 @@ from config.settings import settings
 from tests.hooks import _matches_readonly
 from tests.mixed.chain_support import ChainApi
 
+pytestmark = pytest.mark.aux
+
 
 @pytest.mark.parametrize(
     ("nodeid", "entry"),
