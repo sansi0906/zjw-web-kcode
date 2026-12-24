@@ -150,8 +150,8 @@ pre-commit run --all-files
 - CI 在 `.github/workflows/quality.yml`：ruff + pyright + 单测 + 全量 collect + case_id 增量门禁。
 - `check_case_id_gate.py`：存量 717 条未挂编号入 `config/case_id_allowlist.txt`，只拦截新增未挂编号；维护者用 `--update` 更新基线，不要手工往里加新用例。
 - `check_case_coverage.py`：按板块对账用例表与代码 `case_id`；`config/legacy_cases.yaml` 记录已下线/已合并的历史编号，对账时不再计入“未实现”。当前真实缺口为首页 `WEB-053`、`WEB-084`、`WEB-107` 三条数据真值用例。
-- `check_endpoint_coverage.py`：以 OpenAPI `/v3/api-docs` 为端点真值，存量 515 个端点入 `config/endpoint_baseline.json`；新增端点必须用 `@pytest.mark.endpoint("GET", "/gw/...")` 声明覆盖。该脚本依赖内网 OpenAPI，放在内网 CI / 发版前执行。`tests/api/test_admin_get_contract.py` 已补齐 59 条后台只读 GET，`tests/api/test_public_gateway_get_contract.py` 已补齐 25 条公开 `/gw` GET，`tests/api/test_detail_get_contract.py` 已补齐 30 条后台/公开详情 GET，`tests/api/test_content_get_contract.py` 已补齐 10 条内容/配置只读 GET，`tests/api/test_content_detail_get_contract.py` 已补齐 6 条内容详情/公开字典 GET，`tests/api/test_resource_get_contract.py` 已补齐 11 条资源列表/详情/字典 GET。
-- `report_endpoint_coverage.py`：不依赖 OpenAPI 的静态覆盖盘点，扫描测试调用点和 `@pytest.mark.endpoint`，按方法输出基线覆盖率下界；当前整体 77.3%、GET 87.1%，用于看 PUT/DELETE 的结构性缺口。
+- `check_endpoint_coverage.py`：以 OpenAPI `/v3/api-docs` 为端点真值，存量 515 个端点入 `config/endpoint_baseline.json`；新增端点必须用 `@pytest.mark.endpoint("GET", "/gw/...")` 声明覆盖。该脚本依赖内网 OpenAPI，放在内网 CI / 发版前执行。`tests/api/test_admin_get_contract.py` 已补齐 59 条后台只读 GET，`tests/api/test_public_gateway_get_contract.py` 已补齐 25 条公开 `/gw` GET，`tests/api/test_detail_get_contract.py` 已补齐 30 条后台/公开详情 GET，`tests/api/test_content_get_contract.py` 已补齐 10 条内容/配置只读 GET，`tests/api/test_content_detail_get_contract.py` 已补齐 6 条内容详情/公开字典 GET，`tests/api/test_resource_get_contract.py` 已补齐 11 条资源列表/详情/字典 GET，`tests/api/test_system_content_get_contract.py` 已补齐 6 条短信日志/字典数据/公开品牌 GET。
+- `report_endpoint_coverage.py`：不依赖 OpenAPI 的静态覆盖盘点，扫描测试调用点和 `@pytest.mark.endpoint`，按方法输出基线覆盖率下界；当前整体 78.3%、GET 89.0%，用于看 PUT/DELETE 的结构性缺口。
 - 本地提交前可启用 `pre-commit install`。
 
 ## 报告与产物
