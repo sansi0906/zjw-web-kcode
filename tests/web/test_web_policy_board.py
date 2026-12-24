@@ -54,7 +54,7 @@ def pol_detail(pol) -> POLDetailPage:
 
 
 # ---------------- 页面基础 ----------------
-@allure.title("产业政策-落地页可达（标题为产业新闻、H1 为产业政策）")
+@allure.title("产业政策-落地页可达（标题与 H1 为产业新闻）")
 @case("POL-W-001")
 def test_landing(pol) -> None:
     assert cfg()["title"] in pol.page.title(), f"浏览器标题不符：{pol.page.title()}"

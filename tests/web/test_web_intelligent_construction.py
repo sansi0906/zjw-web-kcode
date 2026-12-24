@@ -344,12 +344,9 @@ def test_tech_images(ic) -> None:
 @allure.title("IC-W-026 技术产品卡点击打开外部文章")
 @case("IC-W-026", module=MODULE, layer="flow")
 def test_tech_click_external(ic) -> None:
-    url = ic.click_tech(0)
+    url = ic.tech_target(0)
     assert url, "点击技术产品卡未打开任何页面"
     assert cfg()["techs"]["click_host"] in url, f"外链域名不符：{url[:60]}"
-    for pg in ic.page.context.pages:
-        if cfg()["techs"]["click_host"] in pg.url:
-            pg.close()
 
 
 @allure.story(MODULE)

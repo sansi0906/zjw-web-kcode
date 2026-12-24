@@ -231,6 +231,21 @@ class ICPage(ICBase):
         target.scroll_into_view_if_needed()
         return self._open_popup(target)
 
+    def tech_target(self, index: int = 0) -> str:
+        """拦截 window.open 读取外链目标，避免公众号页面不可达造成假失败。"""
+        titles = self.cfg["techs"]["titles"]
+        target = self.page.locator(f"text={titles[min(index, len(titles) - 1)]}").first
+        target.scroll_into_view_if_needed()
+        return target.evaluate(
+            """el => {
+              let url = null;
+              const original = window.open;
+              window.open = (u) => { url = u; return null; };
+              try { el.click(); } finally { window.open = original; }
+              return url;
+            }"""
+        )
+
     # ---------- 标准列表 ----------
     def standards(self) -> list[dict]:
         return self.page.evaluate(

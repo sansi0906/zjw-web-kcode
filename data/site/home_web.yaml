@@ -16,7 +16,6 @@ header:
     alt_text: 天津市建筑产业互联网平台
   nav:
     - {key: home, text: 首页, href: /}
-    - {key: ai_tool, text: 数字建造工具集, href: /aiTool}
     - {key: supply_hall, text: 供应大厅, href: /supplyHall}
     - {key: intelligent_construction, text: 智能建造, href: /intelligentConstruction}
     - {key: price_info, text: 价格信息, href: /priceInfo}
@@ -437,14 +436,15 @@ floors:
       - {value: "128", label: 平台AI智能体}
       - {value: "2960", label: 服务工程项目}
     cards:
+      # 2026-12-24 需求调整：顶部导航隐藏「数字建造工具集」，改由本卡标题作为唯一入口。
       - key: ai_tools
         title: AI数字工具集
         desc: 为工程建设项目提供从项目准备到数字交付的全流程数字化服务，按需订阅，即开即用
-        card_url: null
+        card_url: /aiTool
         items:
-          - {text: 建筑学长AI, url: null}
-          - {text: EVAI建筑大师, url: null}
-          - {text: TransBIM, url: null}
+          - {text: 建筑学长AI, url: "https://www.jianzhuxuezhang.com/"}
+          - {text: EVAI建筑大师, url: "https://www.openevai.com/"}
+          - {text: TransBIM, url: "https://www.transbim.com/"}
       - key: merchants
         title: 津筑云商示范企业
         desc: 平台优质企业，精准商务对接

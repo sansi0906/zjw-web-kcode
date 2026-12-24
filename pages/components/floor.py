@@ -287,6 +287,23 @@ class SmartFloor(Floor):
         ).first
         return self.open_new_tab(btn)
 
+    def item_target(self, text: str) -> str | None:
+        """拦截 window.open 读取点击目标，避免第三方站点不可达造成假失败。"""
+        compact = re.sub(r"\s+", "", text)
+        pattern = r"\s*".join(re.escape(ch) for ch in compact)
+        btn = self.locale().locator("button.small-link").filter(
+            has_text=re.compile(pattern)
+        ).first
+        return btn.evaluate(
+            """el => {
+              let target = null;
+              const original = window.open;
+              window.open = (url) => { target = url; return null; };
+              try { el.click(); } finally { window.open = original; }
+              return target;
+            }"""
+        )
+
 
 class PublicFloor(Floor):
     key = "public"

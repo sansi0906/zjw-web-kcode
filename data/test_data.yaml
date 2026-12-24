@@ -212,7 +212,7 @@ intelligent_construction:
     - name: AI数字工具集
       sub_tools:
         - 建筑学长AI
-        - 天工智审
+        - EVAI建筑大师
         - TransBIM
   merchant_enterprises:
     - 中铁十八局集团

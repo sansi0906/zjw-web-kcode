@@ -97,8 +97,9 @@ def test_smart_ai_tools_card(floor) -> None:
 @case("WEB-091", module=MODULE, layer="flow")
 def test_smart_ai_tool_click(floor) -> None:
     for item in _cfg()["cards"][0]["items"]:
-        url = floor.click_item(item["text"])
+        url = floor.item_target(item["text"])
         assert url, f"点击工具「{item['text']}」无任何响应（未跳转、无提示）"
+        assert item["url"] in url, f"「{item['text']}」跳转不符\n期望含: {item['url']}\n实际: {url}"
         assert "404" not in url, f"「{item['text']}」跳到 404: {url}"
 
 
@@ -200,12 +201,16 @@ def test_smart_card_item_click(floor, card_key, item_text) -> None:
 # ==================== 交互 / 布局 / 媒体 ====================
 
 @allure.story(MODULE)
-@allure.title("WEB-105 智能建造-四卡可点击性验证")
-@case("WEB-105", module=MODULE, layer="flow")
+@allure.title("WEB-105 智能建造-四卡标题可点击且落点正确")
+@case("WEB-105", module=MODULE, layer="flow",
+      note="AI 卡为顶部导航隐藏后的唯一入口，必须落 /aiTool")
 def test_smart_cards_all_clickable(floor) -> None:
     for card in _cfg()["cards"]:
+        assert card["card_url"], f"「{card['title']}」缺少 card_url 配置"
         url = floor.click_card_title(card["title"])
         assert url, f"「{card['title']}」点击无响应"
+        assert card["card_url"] in url, \
+            f"「{card['title']}」跳转不符\n期望含: {card['card_url']}\n实际: {url}"
 
 
 @allure.story(MODULE)

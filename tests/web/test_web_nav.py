@@ -34,11 +34,13 @@ def nav(page):
 
 
 @allure.story("顶部导航")
-@allure.title("WEB-001 顶部导航-8个一级入口文案与顺序")
-@case("WEB-001", module="顶部导航", layer="spec")
+@allure.title("WEB-001 顶部导航-7个一级入口文案与顺序")
+@case("WEB-001", module="顶部导航", layer="spec",
+      note="2026-12-24 需求调整：顶部隐藏「数字建造工具集」，入口改为首页智能建造楼层 AI 卡")
 def test_nav_items_text_and_order(nav) -> None:
     expected = registry.nav_texts(SITE)
     assert nav.texts() == expected, f"导航文案/顺序不符\n期望: {expected}\n实际: {nav.texts()}"
+    assert "数字建造工具集" not in nav.texts(), "顶部导航不应再出现「数字建造工具集」"
     assert nav.buttons()[:2] == ["发布需求", "企业入驻"], f"右侧按钮不符: {nav.buttons()}"
 
 

@@ -95,7 +95,8 @@ class POLPage(POLBase):
     def ready(self) -> "POLPage":
         self.page.wait_for_function(
             """() => { const h = document.querySelector('h1');
-               return !!h && (h.innerText||'').includes('产业政策'); }""",
+               return !!h && (h.innerText||'').trim().length > 0
+                 && document.body.innerText.includes('产业政策'); }""",
             timeout=20000)
         self.page.wait_for_function(
             "() => [...document.querySelectorAll('article')].some(a => a.getBoundingClientRect().height > 0)",
