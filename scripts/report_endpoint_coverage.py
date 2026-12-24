@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 from collections import Counter
@@ -56,8 +57,57 @@ def load_baseline() -> set[tuple[str, str]]:
     return {(m.upper(), norm_path(p)) for m, p in (line.split(" ", 1) for line in payload["endpoints"])}
 
 
-def scan_hits() -> set[tuple[str, str]]:
+def _const_str(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    return None
+
+
+def _path_template(node: ast.AST) -> str | None:
+    """常量字符串或 f-string 路径模板；动态片段统一成 {x}。"""
+    value = _const_str(node)
+    if value is not None:
+        return value
+    if not isinstance(node, ast.JoinedStr):
+        return None
+    parts: list[str] = []
+    for piece in node.values:
+        if isinstance(piece, ast.Constant) and isinstance(piece.value, str):
+            parts.append(piece.value)
+        else:
+            parts.append("{x}")
+    return "".join(parts)
+
+
+def scan_ast_hits() -> set[tuple[str, str]]:
+    """解析 .call / requests.* 调用，补上 f-string 内嵌引号导致正则漏掉的路径。"""
     hits: set[tuple[str, str]] = set()
+    for py in (ROOT / "tests").rglob("test_*.py"):
+        try:
+            tree = ast.parse(py.read_text(encoding="utf-8", errors="ignore"))
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+                continue
+            method = None
+            path_node = None
+            if node.func.attr == "call" and len(node.args) >= 2:
+                method = _const_str(node.args[0])
+                path_node = node.args[1]
+            elif node.func.attr.lower() in ("get", "post", "put", "delete", "patch") and node.args:
+                method = node.func.attr.upper()
+                path_node = node.args[0]
+            if method not in METHODS or path_node is None:
+                continue
+            path = _path_template(path_node)
+            if path:
+                hits.add((method, norm_path(path)))
+    return hits
+
+
+def scan_hits() -> set[tuple[str, str]]:
+    hits: set[tuple[str, str]] = scan_ast_hits()
     for py in (ROOT / "tests").rglob("test_*.py"):
         text = py.read_text(encoding="utf-8", errors="ignore")
         for m in CALL_RE.finditer(text):
