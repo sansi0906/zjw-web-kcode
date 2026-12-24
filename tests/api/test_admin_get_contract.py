@@ -55,6 +55,34 @@ CASES = [
     pytest.param("/sys/org/list", "list", marks=pytest.mark.endpoint("GET", "/sys/org/list"), id="/sys/org/list"),
     pytest.param("/sys/post/list", "list", marks=pytest.mark.endpoint("GET", "/sys/post/list"), id="/sys/post/list"),
     pytest.param("/sys/role/list", "list", marks=pytest.mark.endpoint("GET", "/sys/role/list"), id="/sys/role/list"),
+    pytest.param("/cost-billing-param/list", "list", marks=pytest.mark.endpoint("GET", "/cost-billing-param/list"), id="/cost-billing-param/list"),
+    pytest.param("/declaration-record/page", "page", marks=pytest.mark.endpoint("GET", "/declaration-record/page"), id="/declaration-record/page"),
+    pytest.param("/equipment-rent/page", "page", marks=pytest.mark.endpoint("GET", "/equipment-rent/page"), id="/equipment-rent/page"),
+    pytest.param("/equipment-sale/page", "page", marks=pytest.mark.endpoint("GET", "/equipment-sale/page"), id="/equipment-sale/page"),
+    pytest.param("/exhibition-activity/page", "page", marks=pytest.mark.endpoint("GET", "/exhibition-activity/page"), id="/exhibition-activity/page"),
+    pytest.param("/hot-word/page", "page", marks=pytest.mark.endpoint("GET", "/hot-word/page"), id="/hot-word/page"),
+    pytest.param("/industry-service-config/first-level-list", "list", marks=pytest.mark.endpoint("GET", "/industry-service-config/first-level-list"), id="/industry-service-config/first-level-list"),
+    pytest.param("/industry-service-config/page", "page", marks=pytest.mark.endpoint("GET", "/industry-service-config/page"), id="/industry-service-config/page"),
+    pytest.param("/index/industrial-map", "list", marks=pytest.mark.endpoint("GET", "/index/industrial-map"), id="/index/industrial-map"),
+    pytest.param("/index/statistics", "dict", marks=pytest.mark.endpoint("GET", "/index/statistics"), id="/index/statistics"),
+    pytest.param("/index/supply-statistics", "dict", marks=pytest.mark.endpoint("GET", "/index/supply-statistics"), id="/index/supply-statistics"),
+    pytest.param("/index/user-statistics", "dict", marks=pytest.mark.endpoint("GET", "/index/user-statistics"), id="/index/user-statistics"),
+    pytest.param("/monitor/cache/getCacheKeys", "list", marks=pytest.mark.endpoint("GET", "/monitor/cache/getCacheKeys"), id="/monitor/cache/getCacheKeys"),
+    pytest.param("/monitor/cache/info", "dict", marks=pytest.mark.endpoint("GET", "/monitor/cache/info"), id="/monitor/cache/info"),
+    pytest.param("/monitor/server/cpu", "dict", marks=pytest.mark.endpoint("GET", "/monitor/server/cpu"), id="/monitor/server/cpu"),
+    pytest.param("/monitor/server/disk", "list", marks=pytest.mark.endpoint("GET", "/monitor/server/disk"), id="/monitor/server/disk"),
+    pytest.param("/monitor/server/info", "dict", marks=pytest.mark.endpoint("GET", "/monitor/server/info"), id="/monitor/server/info"),
+    pytest.param("/monitor/server/jvm", "dict", marks=pytest.mark.endpoint("GET", "/monitor/server/jvm"), id="/monitor/server/jvm"),
+    pytest.param("/monitor/server/mem", "dict", marks=pytest.mark.endpoint("GET", "/monitor/server/mem"), id="/monitor/server/mem"),
+    pytest.param("/monitor/server/sys", "dict", marks=pytest.mark.endpoint("GET", "/monitor/server/sys"), id="/monitor/server/sys"),
+    pytest.param("/monitor/user/page", "page", marks=pytest.mark.endpoint("GET", "/monitor/user/page"), id="/monitor/user/page"),
+    pytest.param("/sys/area/full-tree", "list", marks=pytest.mark.endpoint("GET", "/sys/area/full-tree"), id="/sys/area/full-tree"),
+    pytest.param("/sys/log/exception/page", "page", marks=pytest.mark.endpoint("GET", "/sys/log/exception/page"), id="/sys/log/exception/page"),
+    pytest.param("/sys/log/login/page", "page", marks=pytest.mark.endpoint("GET", "/sys/log/login/page"), id="/sys/log/login/page"),
+    pytest.param("/sys/log/operate/page", "page", marks=pytest.mark.endpoint("GET", "/sys/log/operate/page"), id="/sys/log/operate/page"),
+    pytest.param("/sys/log/sql/page", "page", marks=pytest.mark.endpoint("GET", "/sys/log/sql/page"), id="/sys/log/sql/page"),
+    pytest.param("/sys/role/menu", "list", marks=pytest.mark.endpoint("GET", "/sys/role/menu"), id="/sys/role/menu"),
+    pytest.param("/technology-product/page", "page", marks=pytest.mark.endpoint("GET", "/technology-product/page"), id="/technology-product/page"),
 ]
 
 
@@ -78,7 +106,7 @@ def _list_items(data: dict) -> list:
 
 @allure.story("后台只读 GET 契约")
 @allure.title("后台 GET {path} 返回成功且容器形状正确")
-@case_seq([f"API-{i:03d}" for i in range(1, 32)], module="后台只读 GET 契约", layer="code")
+@case_seq([f"API-{i:03d}" for i in range(1, 60)], module="后台只读 GET 契约", layer="code")
 @pytest.mark.parametrize("path,kind", CASES)
 def test_admin_get_contract(admin_api: tuple[ChainApi, str], path: str, kind: str) -> None:
     api, token = admin_api
@@ -92,6 +120,10 @@ def test_admin_get_contract(admin_api: tuple[ChainApi, str], path: str, kind: st
     data = body["data"]
     if kind == "list":
         assert isinstance(data, list), f"{path} data 应为数组: {type(data).__name__}"
+        return
+
+    if kind == "dict":
+        assert isinstance(data, dict), f"{path} data 应为对象: {type(data).__name__}"
         return
 
     assert isinstance(data, dict), f"{path} 分页 data 应为对象: {type(data).__name__}"
