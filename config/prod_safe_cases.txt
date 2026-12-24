@@ -1,0 +1,19 @@
+# 生产只读白名单（--readonly 专用）
+# 只允许：匿名公开页面、公开 GET 接口、本地单测。
+# 禁止：mixed 写链路、登录态、后台、注册/提交/上传/审核。
+# 行格式：目录、文件、file::test、file::test[param]
+tests/unit
+tests/api/test_ai_tool_api.py
+tests/api/test_api_contract.py
+tests/api/test_public_boundaries_ext.py
+tests/api/test_public_consistency.py
+tests/web/test_web_nav.py::test_nav_items_text_and_order
+tests/web/test_web_ai_tool.py
+tests/web/test_web_smart.py::test_smart_heading
+tests/web/test_web_smart.py::test_smart_ai_tools_card
+tests/web/test_web_smart.py::test_smart_ai_tool_click
+tests/web/test_web_smart.py::test_smart_cards_all_clickable
+tests/web/test_web_intelligent_construction.py::test_landing_reachable
+tests/web/test_web_intelligent_construction.py::test_nav_items
+tests/web/test_web_intelligent_construction.py::test_nav_active
+tests/h5/test_h5_smart.py::test_h5_smart_ai_tools

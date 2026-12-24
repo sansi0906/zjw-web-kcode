@@ -103,6 +103,26 @@ python scripts/yaml_impact.py --files data/site/supply_hall_web.yaml
 python scripts/yaml_impact.py --base origin/main --head HEAD
 ```
 
+## 生产只读回归
+
+生产环境只允许跑 `config/prod_safe_cases.txt` 白名单，禁止整套基线指向生产。`TEST_ENV=prod` 时未启用只读模式，pytest 会直接拒绝启动。
+
+```powershell
+$env:TEST_ENV='prod'
+$env:TEST_BASE_URL='https://www.tjjzcy.com/'
+$env:TEST_API_BASE='https://www.tjjzcy.com'
+$env:RERUNS='0'
+python -m pytest --readonly -q --tb=short
+```
+
+`--readonly` 会做三层保护：
+
+- 只收集白名单用例；白名单含 `mixed`、`user_state` 或登录态 fixture 时直接中止。
+- 浏览器层只放行 `GET/HEAD/OPTIONS`，其余请求 abort 并记录。
+- `requests` 与 `ChainApi` 层拒绝非 GET 请求；登录态 fixture 直接跳过。
+
+生产只读模式只能证明公开页面、入口和公开 GET 接口可用；写链路、权限矩阵、数据一致性仍必须在预发用全量基线验证。
+
 ## 设计约定
 
 - **对象分层**：`pages/base.py` 提供 `BasePage`（open/wait_for_load/整页校验）与 `BaseComponent`（root/box/组件校验）；组件不继承页面基类，避免把“挂在页面上的组件”当成有独立 URL 的页面。

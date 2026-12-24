@@ -43,6 +43,25 @@ def desktop_viewport(request: pytest.FixtureRequest) -> ViewportSize:
     }
 
 
+def readonly_guard(page: Page) -> Page:
+    """只读模式网络闸门：只放行 GET/HEAD/OPTIONS，其他请求直接 abort 并记录。"""
+    if not settings.readonly:
+        return page
+    blocked: list[str] = []
+    setattr(page, "_readonly_blocked", blocked)
+
+    def _handler(route) -> None:
+        request = route.request
+        if request.method.upper() in ("GET", "HEAD", "OPTIONS"):
+            route.continue_()
+            return
+        blocked.append(f"{request.method} {request.url}")
+        route.abort()
+
+    page.route("**/*", _handler)
+    return page
+
+
 def _new_page(request: pytest.FixtureRequest) -> Page:
     """按配置创建页面（视口 / 设备仿真）。"""
     viewport_width = request.config.getoption("--viewport-width") or settings.viewport_width
@@ -60,9 +79,9 @@ def _new_page(request: pytest.FixtureRequest) -> Page:
     if device_name:
         device = PLAYWRIGHT_DEVICES.get(device_name)
         if device:
-            return browser.new_page(**device)
+            return readonly_guard(browser.new_page(**device))
 
-    return browser.new_page(viewport={"width": viewport_width, "height": viewport_height})
+    return readonly_guard(browser.new_page(viewport={"width": viewport_width, "height": viewport_height}))
 
 
 @pytest.fixture(scope="function")
@@ -76,7 +95,7 @@ def page(browser: Browser, request: pytest.FixtureRequest) -> Page:
 @pytest.fixture(scope="function")
 def h5_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
     """Function 级 H5 Page（设备由 --h5-device 决定，默认 iPhone 12）。"""
-    page = browser.new_page(**h5_device_kwargs(request))
+    page = readonly_guard(browser.new_page(**h5_device_kwargs(request)))
     yield page
     page.close()
 
@@ -84,7 +103,7 @@ def h5_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
 @pytest.fixture(scope="function")
 def desktop_page(browser: Browser, request: pytest.FixtureRequest) -> Page:
     """Function 级桌面 Page：按 CLI/settings 建视口，用于 H5 用例里的 PC 对比页。"""
-    page = browser.new_page(viewport=desktop_viewport(request))
+    page = readonly_guard(browser.new_page(viewport=desktop_viewport(request)))
     yield page
     page.close()
 

@@ -46,6 +46,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
                      help="视觉回归基线目录")
     parser.addoption("--visual-threshold", type=float, default=0.01,
                      help="视觉差异容忍比例（0~1，默认 1%%）")
+    parser.addoption("--readonly", action="store_true", default=False,
+                     help="生产只读模式：仅运行白名单用例，并拦截非 GET 请求")
+    parser.addoption("--prod-safe-manifest", action="store", default="config/prod_safe_cases.txt",
+                     help="生产只读白名单文件（相对项目根目录）")
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -59,6 +63,15 @@ def pytest_configure(config: pytest.Config) -> None:
     test_url = config.getoption("--test-url")
     if test_url:
         settings.base_url_override = test_url
+
+    if config.getoption("--readonly") or settings.readonly:
+        settings.readonly = True
+
+    if settings.env_name == "prod" and not settings.readonly:
+        raise pytest.UsageError(
+            "检测到 TEST_ENV=prod 但未启用只读模式。生产环境只允许执行白名单只读回归，"
+            "请追加 --readonly（或设置 TEST_READONLY=true）后重试。"
+        )
 
     if config.getoption("--no-headless"):
         settings.browser_headless = False
@@ -111,6 +124,7 @@ def pytest_configure(config: pytest.Config) -> None:
         f.write(f"浏览器={settings.browser_config.browser_type}\n")
         f.write(f"无头模式={settings.browser_config.headless}\n")
         f.write(f"平台={settings.platform}\n")
+        f.write(f"只读模式={'是' if settings.readonly else '否'}\n")
         if settings.device:
             f.write(f"设备={settings.device}\n")
         f.write(f"视口={settings.viewport_width}x{settings.viewport_height}\n")
@@ -201,9 +215,90 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
         allure.dynamic.label("bug_id", str(bug))
 
 
+READONLY_FORBIDDEN_FIXTURES = {
+    "auth_state_pc",
+    "auth_state_h5",
+    "role_auth_state",
+    "logged_in_page",
+    "h5_logged_in_page",
+    "enterprise_page",
+    "association_page",
+    "admin_page",
+    "operator_page",
+    "gov_page",
+}
+
+
+def _readonly_manifest_path(raw: str) -> Path:
+    path = Path(raw)
+    if not path.is_absolute():
+        path = Path(__file__).resolve().parent.parent / path
+    return path
+
+
+def _matches_readonly(nodeid: str, entry: str) -> bool:
+    """白名单项支持：文件/目录、file::test、file::test[param]。"""
+    entry = entry.strip().replace("\\", "/").rstrip("/")
+    if not entry:
+        return False
+    return (
+        nodeid == entry
+        or nodeid.startswith(entry + "::")
+        or nodeid.startswith(entry + "/")
+        or nodeid.startswith(entry + "[")
+    )
+
+
+def _apply_readonly_filter(config: pytest.Config, items: list[pytest.Item]) -> None:
+    manifest = _readonly_manifest_path(config.getoption("--prod-safe-manifest"))
+    if not manifest.exists():
+        raise pytest.UsageError(f"只读白名单不存在: {manifest}")
+    entries = [
+        ln.strip()
+        for ln in manifest.read_text(encoding="utf-8").splitlines()
+        if ln.strip() and not ln.strip().startswith("#")
+    ]
+    if not entries:
+        raise pytest.UsageError(f"只读白名单为空: {manifest}")
+
+    kept: list[pytest.Item] = []
+    dropped: list[pytest.Item] = []
+    for item in items:
+        if not any(_matches_readonly(item.nodeid, entry) for entry in entries):
+            dropped.append(item)
+            continue
+
+        # 白名单自身写错时 fail-closed：绝不让写链路或登录态混进只读模式。
+        for marker_name in ("mixed", "user_state"):
+            if item.get_closest_marker(marker_name):
+                raise pytest.UsageError(
+                    f"只读白名单包含 {marker_name} 用例，已中止: {item.nodeid}"
+                )
+        forbidden = [
+            name
+            for name in item.fixturenames
+            if name in READONLY_FORBIDDEN_FIXTURES or name.startswith("logged_")
+        ]
+        if forbidden:
+            raise pytest.UsageError(
+                f"只读白名单包含登录态 fixture {forbidden}，已中止: {item.nodeid}"
+            )
+        kept.append(item)
+
+    if not kept:
+        raise pytest.UsageError(f"只读白名单未匹配到任何用例: {manifest}")
+
+    config.hook.pytest_deselected(items=dropped)
+    config._zjw_readonly_deselected = len(dropped)
+    items[:] = kept
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """登记缺陷转 xfail(strict) 并挂载用例编号；最后拦截 serial + xdist 混跑。"""
+    if config.getoption("--readonly") or settings.readonly:
+        _apply_readonly_filter(config, items)
+
     for item in items:
         kb = item.get_closest_marker("known_bug")
         if not kb:
@@ -258,6 +353,11 @@ def pytest_terminal_summary(
     print(f"Allure 结果目录: {settings.reports_dir}/allure-results")
     print(f"截图目录: {settings.screenshots_dir}")
     print(f"日志目录: {settings.logs_dir}")
+    if settings.readonly:
+        print(
+            f"只读模式: 已排除 {getattr(config, '_zjw_readonly_deselected', 0)} 条非白名单用例；"
+            "非 GET 请求与登录态 fixture 均被拦截"
+        )
     missing = getattr(config, "_zjw_case_id_missing", None)
     if missing:
         preview = "\n  ".join(missing[:10])

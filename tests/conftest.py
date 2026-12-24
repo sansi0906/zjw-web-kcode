@@ -4,6 +4,11 @@ from __future__ import annotations
 import os
 import sys
 
+import pytest
+import requests
+
+from config.settings import settings
+
 # 统一 UTF-8 输出，减少 Windows 终端乱码
 os.environ.setdefault("PYTHONIOENCODING", "utf-8")
 for stream in (sys.stdout, sys.stderr):
@@ -12,6 +17,21 @@ for stream in (sys.stdout, sys.stderr):
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+
+
+@pytest.fixture(autouse=True)
+def _readonly_api_guard(monkeypatch: pytest.MonkeyPatch):
+    """只读模式下在 requests 层兜底：任何非 GET/HEAD/OPTIONS 都直接失败。"""
+    if not settings.readonly:
+        return
+    original = requests.Session.request
+
+    def guarded(self, method, url, *args, **kwargs):
+        if str(method).upper() not in ("GET", "HEAD", "OPTIONS"):
+            raise AssertionError(f"只读模式禁止 {method} {url}")
+        return original(self, method, url, *args, **kwargs)
+
+    monkeypatch.setattr(requests.Session, "request", guarded)
 
 from tests.fixtures.auth import (  # noqa: E402,F401
     admin_page,

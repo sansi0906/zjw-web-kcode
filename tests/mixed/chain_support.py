@@ -77,6 +77,9 @@ class ChainApi:
         data: dict | None = None,
         extra_headers: dict | None = None,
     ) -> tuple[requests.Response, dict]:
+        method = method.upper()
+        if settings.readonly and method not in ("GET", "HEAD", "OPTIONS"):
+            raise AssertionError(f"只读模式禁止 {method} {API_BASE}{path}")
         headers = {"Authorization": token} if token else {}
         if extra_headers:
             headers.update(extra_headers)

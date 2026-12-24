@@ -28,6 +28,8 @@ def auth_state_pc(browser: Browser, request: pytest.FixtureRequest) -> Path:
     """会话级登录态：整个 run 只登录一次，落 storage_state 给各用例复用。"""
     from support.login import is_logged_in, login
 
+    if settings.readonly:
+        pytest.skip("只读模式跳过登录态 fixture（避免登录写会话）")
     if not settings.test_account:
         pytest.skip("未配置 TEST_ACCOUNT，跳过登录态用例")
 
@@ -66,6 +68,8 @@ def auth_state_h5(browser: Browser, request: pytest.FixtureRequest) -> Path:
     from support.login import login_h5
     from support.login_modal import LoginModal
 
+    if settings.readonly:
+        pytest.skip("只读模式跳过 H5 登录态 fixture（避免登录写会话）")
     if not settings.test_account:
         pytest.skip("未配置 TEST_ACCOUNT，跳过 H5 登录态用例")
 
@@ -121,6 +125,9 @@ def h5_logged_in_page(browser: Browser, auth_state_h5: Path, request: pytest.Fix
 def role_auth_state(browser: Browser, request: pytest.FixtureRequest):
     """返回 get(role)->state 路径：每个角色整个 run 只登录一次。"""
     from support.login import is_logged_in, login, role_account
+
+    if settings.readonly:
+        pytest.skip("只读模式跳过角色登录态 fixture（避免登录写会话）")
 
     vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
     vp_h = request.config.getoption("--viewport-height") or settings.viewport_height

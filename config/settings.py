@@ -75,6 +75,8 @@ class TestConfig(BaseSettings):
     reruns: int = Field(default=1, alias="RERUNS")
     reruns_delay: int = Field(default=2, alias="RERUNS_DELAY")
     parallel_workers: int = Field(default=1, alias="PARALLEL_WORKERS")
+    # 生产只读模式：默认关闭；由 pytest --readonly 打开。
+    readonly: bool = Field(default=False, alias="TEST_READONLY")
 
     # ---------- 报告 ----------
     reports_dir: str = Field(default="reports", alias="REPORTS_DIR")
