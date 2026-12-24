@@ -313,7 +313,7 @@ general_compatibility:
       - 关于和入驻
 page_assertions:
   industry_news:
-    loaded_text: 产业新闻
+    loaded_text: 产业政策
   achievement_transformation:
     loaded_text: 成果转化
   key_projects:

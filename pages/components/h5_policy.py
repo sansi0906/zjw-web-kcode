@@ -213,8 +213,7 @@ class H5POLDetailPage(H5POLPage):
 
     def ready(self) -> "H5POLDetailPage":
         self.page.wait_for_function(
-            """() => { const t = document.body.innerText;
-               return t.includes('产业新闻') && t.includes('当前页面'); }""",
+            """() => document.body.innerText.includes('当前页面')""",
             timeout=20000)
         settle(self.page, timeout=2000)
         return self
@@ -222,8 +221,8 @@ class H5POLDetailPage(H5POLPage):
     def breadcrumb(self) -> str:
         return self.page.evaluate(
             """() => { const els = [...document.querySelectorAll('div,span,nav,section')]
-                 .filter(e => (e.innerText||'').includes('当前页面') &&
-                   (e.innerText||'').includes('产业新闻') &&
+                 .filter(e => (e.innerText||'').includes('首页') &&
+                   (e.innerText||'').includes('当前页面') &&
                    (e.innerText||'').trim().length < 120 &&
                    e.getBoundingClientRect().width > 0);
                if (!els.length) return '';

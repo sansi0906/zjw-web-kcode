@@ -2,7 +2,7 @@
 """产业政策（PC）组件层：只读事实，不做断言。
 
 实测要点（2026-12-08，1920×1080，页高 1736）：
-- 浏览器标题是「产业新闻」，页面 H1 才是「产业政策」；
+- 浏览器标题与页面 H1 均为「产业政策」；
 - 3 个分类 tab 是 BUTTON 215×56，激活态=渐变底+白字（rgb(255,255,255)），未激活 #F2F4F9；
 - 切 tab 是换数据源：接口 /api/gw/news/pub/page?page=1&limit=8&type=policy_dynamics
   | policy_information | policy_interpretation，行业动态 11 条(8+3)、政策资讯 7 条、政策解读 4 条；
@@ -284,12 +284,11 @@ class POLPage(POLBase):
 
 
 class POLDetailPage(POLBase):
-    """详情页 /industryNews/detail/<id>：标题是 26px DIV，无 h1；面包屑 首页>产业新闻>当前页面"""
+    """详情页 /industryNews/detail/<id>：标题是 26px DIV，无 h1；面包屑 首页>产业政策>当前页面"""
 
     def ready(self) -> "POLDetailPage":
         self.page.wait_for_function(
-            """() => { const t = document.body.innerText;
-               return t.includes('产业新闻') && t.includes('当前页面'); }""",
+            """() => document.body.innerText.includes('当前页面')""",
             timeout=20000)
         settle(self.page, timeout=2000)
         return self
@@ -301,8 +300,8 @@ class POLDetailPage(POLBase):
         """以「当前页面」为锚取真正的面包屑容器（顶部导航里也有「首页」，不能按行号取）"""
         return self.page.evaluate(
             """() => { const els = [...document.querySelectorAll('div,span,nav,section')]
-                 .filter(e => (e.innerText||'').includes('当前页面') &&
-                   (e.innerText||'').includes('产业新闻') &&
+                 .filter(e => (e.innerText||'').includes('首页') &&
+                   (e.innerText||'').includes('当前页面') &&
                    (e.innerText||'').trim().length < 80 &&
                    e.getBoundingClientRect().width > 0);
                if (!els.length) return '';

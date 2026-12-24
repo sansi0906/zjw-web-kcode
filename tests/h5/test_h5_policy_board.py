@@ -48,6 +48,7 @@ def pol_h5_detail(pol_h5) -> H5POLDetailPage:
 @allure.story(MODULE)
 @allure.title("POL-H-001 H5 可达且登录/注册入口存在")
 @case("POL-H-001", module=MODULE, layer="spec")
+@pytest.mark.known_bug("DEF-010", reason="H5 浏览器标题仍为产业新闻，产品确认为产业政策")
 def test_reachable(pol_h5) -> None:
     assert cfg()["title"] in pol_h5.page.title(), f"标题：{pol_h5.page.title()}"
     text = pol_h5.text()
@@ -234,9 +235,10 @@ def test_api_limit(pol_h5) -> None:
 @allure.story(MODULE)
 @allure.title("POL-H-020 详情页标题与面包屑")
 @case("POL-H-020", module=MODULE, layer="content")
+@pytest.mark.known_bug("DEF-010", reason="H5 详情面包屑仍为产业新闻，产品确认为产业政策")
 def test_detail_header(pol_h5_detail) -> None:
     bc = pol_h5_detail.breadcrumb()
-    for part in ("首页", "产业新闻", "当前页面"):
+    for part in ("首页", "产业政策", "当前页面"):
         assert part in bc, f"面包屑缺少「{part}」：{bc}"
     assert pol_h5_detail.title_text() == pol_h5_detail.page.title().strip(), "浏览器标题与正文标题不一致"
 

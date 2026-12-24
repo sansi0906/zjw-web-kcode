@@ -180,7 +180,7 @@ class TestXxx(BasePageTest):
 | 页面滚动容器 | 首页滚动发生在 `div.relative.w-full.overflow-y-scroll` 内 |
 | 重点项目 / 产业政策筛选激活态 class 拼写错误 | 选中项 class 为 `text[#1653FF]`（缺中括号），浏览器不解析，只能靠 `.active-border` 下划线识别 |
 | 供应大厅真正筛选在 `/supplyHall/search` | 首页 `/supplyHall` 上的分类项是跳转入口，不是 in-place 筛选 |
-| 产业政策 / 产业新闻列表结构不同 | 产业政策用 `div` 列表，产业新闻用 `<article>` 列表 |
+| 产业政策列表结构 | PC / H5 均用 `article` 列表；PC 4 列、H5 单列 |
 | 导航栏已移除「云服务」 | `test_nav_completeness` 改为从 `data/test_data.yaml.navigation.home_page.nav_links` 读取预期文本，不再硬编码 |
 | H5 `/finance` 重定向到 `/financeProductType` | 移动 UA 下服务端/前端重定向，`FinancePage` 需按 `is_mobile()` + URL 片段区分卡片选择器 |
 | 已知破损图白名单 | `data/test_data.yaml.ui_quality.default.broken_images.allow_src_substrings`（子串匹配 src），`BasePage._broken_image_allowlist()` 读取 |
@@ -467,12 +467,12 @@ python scripts/gen_bug_list.py --board intelligent_construction
 
 ### 14.1 板块事实（2026-12-08 实测）
 
-- 路由 `/industryNews`；**浏览器标题是「产业新闻」，页面 H1 才是「产业政策」**，断言要分开取。
+- 路由 `/industryNews`；**浏览器标题与页面 H1 均为「产业政策」**，产品已确认「产业新闻」是误改，不要按误改版本反向断言。
 - 3 个分类 tab 是 `button`（215×56），激活态=渐变底+白字（`color: rgb(255,255,255)`），未激活 `#F2F4F9`；切 tab 是**换数据源**，接口 `/api/gw/news/pub/page?page=1&limit=8&type=policy_dynamics|policy_information|policy_interpretation`。
 - 条数：行业动态 8+3=11、政策资讯 7、政策解读 4；H5 `limit=10`（10+1 / 7 / 4）。
 - 列表 4 列 `grid-cols-[repeat(4,287px)]`，卡 `article` 287×378，字段顺序固定「标题(h2 两行截断) → 摘要 → 日期」；缩略图显示 263×132、原图 648~1100；整卡覆盖一个 `inset-0 z-10` 的 button。
 - 分页是 Naive UI：`.n-pagination-item` 32×32（另有两个空文本上/下页按钮），含 `.n-pagination-quick-jumper` 跳转框。
-- 详情 `/industryNews/detail/<id>`：**PC 新标签打开、H5 同页跳转**；浏览器标题=新闻标题，标题是 26px（H5 20.8px）DIV 无 h1；面包屑「首页 > 产业新闻 > 当前页面」；PC 正文 11 段 1737 字、有发布时间与来源；H5 正文在内部滚动容器 `h-[calc(100vh-48px)] overflow-y-scroll`（h614/scroller5715），body 不滚动，且**不展示发布时间**。
+- 详情 `/industryNews/detail/<id>`：**PC 新标签打开、H5 同页跳转**；浏览器标题=新闻标题，标题是 26px（H5 20.8px）DIV 无 h1；面包屑「首页 > 产业政策 > 当前页面」；PC 正文 11 段 1737 字、有发布时间与来源；H5 正文在内部滚动容器 `h-[calc(100vh-48px)] overflow-y-scroll`（h614/scroller5715），body 不滚动，且**不展示发布时间**。
 
 ### 14.2 规模与编号
 

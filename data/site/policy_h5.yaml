@@ -1,7 +1,7 @@
 # 产业政策板块（H5）— 2026-12-08 实测校准（iPhone 12 390×844）
 name: 产业政策-H5
 route: /industryNews
-title: 产业新闻
+title: 产业政策
 h1: 产业政策
 
 # H5 无 header 导航条，顶部只有登录/注册
@@ -60,7 +60,7 @@ api:
 # body 本身不滚动；H5 详情无发布时间，只有「来源：建筑时报」
 detail:
   url_prefix: /industryNews/detail/
-  breadcrumb: [首页, 产业新闻, 当前页面]
+  breadcrumb: [首页, 产业政策, 当前页面]
   paragraphs_min: 10
   body_chars_min: 800
   source_prefix: 来源：

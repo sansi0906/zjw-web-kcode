@@ -54,7 +54,7 @@ def pol_detail(pol) -> POLDetailPage:
 
 
 # ---------------- 页面基础 ----------------
-@allure.title("产业政策-落地页可达（标题与 H1 为产业新闻）")
+@allure.title("产业政策-落地页可达（标题与 H1 为产业政策）")
 @case("POL-W-001")
 def test_landing(pol) -> None:
     assert cfg()["title"] in pol.page.title(), f"浏览器标题不符：{pol.page.title()}"
@@ -385,7 +385,7 @@ def test_footer_nav(pol) -> None:
 @case("POL-W-039")
 def test_detail_breadcrumb(pol_detail) -> None:
     bc = pol_detail.breadcrumb()
-    assert "首页" in bc and "产业新闻" in bc and "当前页面" in bc, f"面包屑：{bc}"
+    assert "首页" in bc and "产业政策" in bc and "当前页面" in bc, f"面包屑：{bc}"
     assert pol_detail.browser_title() == pol_detail.title_text(), "浏览器标题与正文标题不一致"
     assert pol_detail.title_font() == cfg()["detail"]["title_font_size"], \
         f"标题字号 {pol_detail.title_font()}（口径：无 h1，标题为 DIV）"
