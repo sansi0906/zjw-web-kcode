@@ -110,7 +110,7 @@ python scripts/yaml_impact.py --base origin/main --head HEAD
 ```powershell
 $env:TEST_ENV='prod'
 $env:TEST_BASE_URL='https://www.tjjzcy.com/'
-$env:TEST_API_BASE='https://www.tjjzcy.com'
+$env:TEST_API_BASE='https://www.tjjzcy.com/api'
 $env:RERUNS='0'
 python -m pytest --readonly -q --tb=short
 ```
@@ -120,6 +120,8 @@ python -m pytest --readonly -q --tb=short
 - 只收集白名单用例；白名单含 `mixed`、`user_state` 或登录态 fixture 时直接中止。
 - 浏览器层只放行 `GET/HEAD/OPTIONS`，其余请求 abort 并记录。
 - `requests` 与 `ChainApi` 层拒绝非 GET 请求；登录态 fixture 直接跳过。
+
+生产 API 必须带站点 `/api` 前缀；写成 `https://www.tjjzcy.com` 会被 Nuxt 的 404 页面接住，看起来像“接口未发布”。
 
 生产只读模式只能证明公开页面、入口和公开 GET 接口可用；写链路、权限矩阵、数据一致性仍必须在预发用全量基线验证。
 
