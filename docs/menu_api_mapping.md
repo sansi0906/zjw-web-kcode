@@ -59,8 +59,8 @@ enterprise_info.industry_id
 
 ## 5. 覆盖率口径
 
-- OpenAPI 全量：483 / 515 = **93.8%**
-- 排除 8 个不可达重复别名：483 / 507 = **95.3%**
+- OpenAPI 全量：484 / 515 = **94.0%**
+- 排除 8 个不可达重复别名：484 / 507 = **95.5%**
 
 项目发布主链路 9 个端点全部已覆盖；“推荐/置顶”由 `tests/mixed/test_demand_project_state.py` 的 DPS-02 和 `test_project_top_permission_and_order` 覆盖。
 

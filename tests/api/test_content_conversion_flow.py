@@ -358,3 +358,68 @@ def test_schedule_change_status(admin_api: tuple[ChainApi, str]) -> None:
     finally:
         _db_delete("schedule_job", "job_name", name)
         db.close()
+
+
+@allure.title("定时任务：立即执行 no-op 任务并生成成功日志")
+@case_seq(["API-189"], module="定时任务状态管理", layer="code")
+@pytest.mark.endpoint("POST", "/schedule")
+@pytest.mark.endpoint("PUT", "/schedule/run/{id}")
+@pytest.mark.endpoint("GET", "/schedule/log/{id}")
+@pytest.mark.endpoint("DELETE", "/schedule/{id}")
+def test_schedule_run_noop(admin_api: tuple[ChainApi, str]) -> None:
+    api, token = admin_api
+    name = f"AUTOTEST_JOB_RUN_{_uid()}"
+    payload = {
+        "jobName": name,
+        "jobGroup": "system",
+        "beanName": "testTask",
+        "method": "run",
+        "params": "AUTOTEST",
+        "cronExpression": "0 0 0 1 1 ? 2099",
+        "concurrent": 0,
+        "remark": "AUTOTEST",
+    }
+    db = connect_db()
+    rid = None
+    job_id = None
+    try:
+        resp, body = api.call("POST", "/schedule", token=token, json_body=payload)
+        assert resp.status_code == 200 and business_ok(body), f"定时任务新增失败: {body}"
+        rid, _ = _find(api, token, "/schedule/page", "jobName", name)
+        assert rid, f"定时任务新增后列表查不到 {name}"
+        job_id = rid
+
+        # testTask.run 只写日志并 sleep 1s；打开本临时任务的执行日志开关，验证真实执行结果。
+        with db.cursor() as cur:
+            cur.execute("update schedule_job set save_log=true where id=%s", (rid,))
+
+        resp, body = api.call("PUT", f"/schedule/run/{rid}", token=token)
+        assert resp.status_code == 200 and business_ok(body), f"立即执行失败: {body}"
+
+        row = None
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            row = db_row(
+                db,
+                "select status,error,times from schedule_job_log where job_id=%s "
+                "order by create_time desc limit 1",
+                (rid,),
+            )
+            if row:
+                break
+            time.sleep(0.5)
+        assert row, f"立即执行后未生成执行日志: {rid}"
+        assert int(row["status"]) == 1, row
+        assert row["error"] is None, row
+
+        resp, body = api.call("GET", f"/schedule/log/{rid}", token=token)
+        assert resp.status_code == 200 and business_ok(body), f"定时任务日志查询失败: {body}"
+
+        resp, body = api.call("DELETE", f"/schedule/{rid}", token=token)
+        assert resp.status_code == 200 and business_ok(body), f"定时任务删除失败: {body}"
+        rid = None
+    finally:
+        if job_id:
+            _db_delete("schedule_job_log", "job_id", str(job_id))
+        _db_delete("schedule_job", "job_name", name)
+        db.close()
