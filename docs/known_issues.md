@@ -143,6 +143,21 @@
 
 ---
 
+## BUG-049 平台账号重新发布已下架需求返回 403
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 一般（功能不可用） |
+| 影响范围 | 管理后台“需求发布”列表 → 已下架数据 → 上架；平台运营角色 |
+| 复现步骤 | 企业新增需求 → 协会审核通过 → 平台审核发布 → 平台下架 → 平台点击“上架” |
+| 实际结果 | `PUT /demand-release/republish/{id}` 返回 403“没有权限, 禁止访问”；同一平台账号下架 `takeDown` 正常，超管重新发布正常 |
+| 期望结果 | 平台账号既然已绑定 `requirementRelease:requirementReleaseList:index:takeUp` 且菜单显示“上架”，应能重新发布 |
+| 初步定位 | 不是服务层状态问题（需求已处于 `off_shelf`），而是菜单权限与实际鉴权结果不一致；需后端检查权限加载/URL 鉴权链路 |
+| 用例处理 | `tests/api/test_project_demand_lifecycle.py::test_demand_republish_platform_permission`（API-205）已挂 `known_bug("BUG-049")`；修复后 XPASS，需摘标记 |
+| 证据 | 2026-12-25 测试环境复现；同链路超管 `republish` 返回 `code=0` |
+
+---
+
 ## 已修复（测试代码侧）
 
 | 编号 | 说明 |

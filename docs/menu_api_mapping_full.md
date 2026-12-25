@@ -43,6 +43,19 @@
 - 岗位管理整块没有菜单/权限，前后端都有代码，但任何角色都进不去。
 - 交易线索有列表菜单，没有详情按钮权限，点详情会 403。
 
+### 3.3 运行时权限不一致（BUG-049）
+
+| 端点 | 菜单/角色绑定 | 现状 |
+|---|---|---|
+| `PUT /demand-release/republish/{id}` | 平台角色 `platform` 已绑定 `requirementRelease:requirementReleaseList:index:takeUp`；平台菜单也显示“上架” | 平台账号调用返回 403“没有权限, 禁止访问”；同一账号下架 `takeDown` 正常；超管调用可成功 |
+
+这不是“菜单没绑角色”，而是**菜单权限与实际鉴权结果不一致**：同一个 `takeUp` 权限已经出现在 `sys_role_menu`，接口却拒绝。服务层状态机也正常（需求已处于 `off_shelf`），因此问题在权限/鉴权链路，需后端继续定位。
+
+已固化为回归：
+
+- `tests/api/test_project_demand_lifecycle.py::test_demand_republish_platform_permission`（API-205，BUG-049，xfail）
+- 主链路 `test_demand_publish_lifecycle`（API-204）暂时用超管验证重发后的状态机，不把缺陷混进主链路。
+
 已固化为回归：
 
 - `tests/api/test_permission_gap_scan.py::test_sys_post_read_expected_available`（API-193，BUG-048）
@@ -99,3 +112,5 @@
 3. 确认 `gw/ai-tool` 两个公开接口是否仍在使用；不用则登记遗留。
 4. 缓存只读已验证 `info`、按 token 前缀查 Key、按 token Key 读值；3 个 DELETE 按风险不测，`getCacheKeys` 全库扫描主动跳过。
 5. 全量菜单页面组件已核对存在；后续新增菜单继续按“菜单→组件→API 模块→后端权限”四段校验，不再按接口名猜。
+6. `demand-release/republish` 的平台角色 403 已按 BUG-049 登记；修复后 API-205 会从 xfail 转为 XPASS，届时摘掉 `known_bug` 标记即可。
+7. 管理后台 UI 已补 4 个角色 × 核心菜单冒烟（PERM-101~104），先兜住登录、路由、首屏渲染和 `/api/` 5xx；后续新增页面按同一模式追加路由即可。
