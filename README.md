@@ -147,7 +147,7 @@ pre-commit run --all-files
 ```
 
 - `ruff` 覆盖全仓；`pyright` 覆盖 `config/`、`support/`、`pages/`、`tests/unit`、`tests/web`、`tests/h5`。
-- CI 在 `.github/workflows/quality.yml`：ruff + pyright + 单测 + 全量 collect + case_id 增量门禁。
+- 不使用 GitHub Actions：测试环境在内网，GitHub Runner 无法访问，仓库不再提交任何自动触发的 CI 工作流；ruff、pyright、单测、全量 collect、case_id 与覆盖门禁统一走本地 `pre-commit` / 手动预检。
 - `check_case_id_gate.py`：存量 717 条技术辅助用例（mixed 链路/unit 自检）未挂编号入 `config/case_id_allowlist.txt`，只拦截新增未挂编号；业务用例表已全部挂编号。维护者用 `--update` 更新基线，不要手工往里加新用例。
 - `check_case_coverage.py`：按板块对账用例表与代码 `case_id`；`config/legacy_cases.yaml` 记录已下线/已合并的历史编号，对账时不再计入“未实现”。当前 8 个 active 板块合计未实现 0、孤儿 0；首页 `WEB-053/084/107` 三条“与后台统计一致”已按静态运营配置口径合并（展示校验由 `WEB-052/089` 覆盖，真实供应总数由 `PUB-022` 覆盖），不再保留为缺口。
 - `check_endpoint_coverage.py`：以 OpenAPI `/v3/api-docs` 为端点真值，存量 515 个端点入 `config/endpoint_baseline.json`；新增端点必须用 `@pytest.mark.endpoint("GET", "/gw/...")` 声明覆盖。该脚本依赖内网 OpenAPI，放在内网 CI / 发版前执行。`tests/api/test_admin_get_contract.py` 已补齐 59 条后台只读 GET，`tests/api/test_public_gateway_get_contract.py` 已补齐 25 条公开 `/gw` GET，`tests/api/test_detail_get_contract.py` 已补齐 30 条后台/公开详情 GET，`tests/api/test_content_get_contract.py` 已补齐 10 条内容/配置只读 GET，`tests/api/test_content_detail_get_contract.py` 已补齐 6 条内容详情/公开字典 GET，`tests/api/test_resource_get_contract.py` 已补齐 11 条资源列表/详情/字典 GET，`tests/api/test_system_content_get_contract.py` 已补齐 6 条短信日志/字典数据/公开品牌 GET，`tests/api/test_remaining_get_contract.py` 已补齐 13 条类目树/导入台账错误明细/申报记录/金融产品/项目公示/动态 SQL 字典 GET，`tests/api/test_content_semantics.py` 已补齐 31 条分页/筛选/详情同源/切片一致/不存在主键/非法分页语义断言，`tests/api/test_cross_interface.py` 已补齐 4 条后台与公开列表、筛选分组合计的跨接口对账。
