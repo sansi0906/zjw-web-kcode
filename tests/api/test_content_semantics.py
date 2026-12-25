@@ -243,6 +243,49 @@ def test_public_technology_product_subset(admin_api: tuple[ChainApi, str], api: 
 
 
 @allure.story("内容列表语义断言")
+@allure.title("列表 {path} 不同 page_size 的切片必须一致")
+@case_seq([f"API-{i:03d}" for i in range(139, 143)], module="内容列表语义断言", layer="code")
+@pytest.mark.parametrize("path", PAGE_CONTRACTS)
+def test_page_size_slice_consistency(admin_api: tuple[ChainApi, str], path: str) -> None:
+    api, token = admin_api
+    _, total, first5 = _page(api, token, path, 1, 5)
+    _, _, top10 = _page(api, token, path, 1, 10)
+    _, _, page2 = _page(api, token, path, 2, 5)
+
+    ids5, ids10, ids_page2 = _ids(first5), _ids(top10), _ids(page2)
+    assert ids10[: len(ids5)] == ids5, f"{path} limit=10 的前 5 条与 limit=5 不一致"
+    expected_page2 = ids10[len(ids5): len(ids5) + 5]
+    if total > len(ids5):
+        assert ids_page2 == expected_page2, f"{path} 第 2 页切片与 limit=10 的后半段不一致"
+    else:
+        assert ids_page2 == [], f"{path} total={total} 时第 2 页应为空"
+
+
+@allure.story("内容列表语义断言")
+@allure.title("详情 {detail} 对列表首页每条记录都可打开且 id 一致")
+@case_seq([f"API-{i:03d}" for i in range(143, 146)], module="内容列表语义断言", layer="code")
+@pytest.mark.parametrize("list_path,detail_path,_fields", DETAIL_CASES)
+def test_first_page_all_details_exist(
+    admin_api: tuple[ChainApi, str], list_path: str, detail_path: str, _fields: tuple[str, ...]
+) -> None:
+    api, token = admin_api
+    _, _, rows = _page(api, token, list_path, 1, 5)
+    if not rows:
+        pytest.skip(f"{list_path} 暂无数据")
+    for row in rows:
+        rid = row.get("id")
+        assert rid not in (None, ""), f"{list_path} 列表行 id 为空: {row!r}"
+        path = detail_path.format(id=rid)
+        resp, body = api.call("GET", path, token=token)
+        assert resp.status_code == 200, f"{path} HTTP {resp.status_code}: {resp.text[:300]}"
+        _assert_ok(body, path)
+        detail = body["data"]
+        assert isinstance(detail, dict), f"{path} data 应为对象: {type(detail).__name__}"
+        assert str(detail.get("id")) == str(rid), f"{path} 详情 id 与列表不一致: {detail.get('id')} != {rid}"
+        _assert_no_secret(detail, path)
+
+
+@allure.story("内容列表语义断言")
 @allure.title("不存在的详情主键返回业务错误，不返回 500 或空对象")
 @case_seq(["API-128", "API-129", "API-130"], module="内容列表语义断言", layer="code")
 @pytest.mark.parametrize(
