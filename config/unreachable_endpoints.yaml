@@ -1,0 +1,28 @@
+# 当前前端菜单不可达、且后端为重复别名的端点。
+# 这些端点仍保留在 OpenAPI 全量基线中，但不计入“菜单可达有效覆盖率”。
+# 新增条目必须写清证据，禁止用“感觉没用”作为排除理由。
+
+- method: GET
+  path: /project/key/page
+  reason: 重复别名，调用同一 ProjectInfoService.page；菜单 2329873653204131840 已删除，前端无 keyProjectManager 组件
+- method: GET
+  path: /project/key/{x}
+  reason: 重复别名，调用同一 ProjectInfoService.getById；菜单已删除，前端无组件
+- method: POST
+  path: /project/key
+  reason: 重复别名，调用同一 ProjectInfoService.save；菜单已删除，前端无组件
+- method: PUT
+  path: /project/key/{x}
+  reason: 重复别名，调用同一 ProjectInfoService.update；菜单已删除，前端无组件
+- method: DELETE
+  path: /project/key/{x}
+  reason: 重复别名，调用同一 ProjectInfoService.delete；菜单已删除，前端无组件
+- method: PUT
+  path: /project/key/take/{x}
+  reason: 重复别名，调用同一 ProjectInfoService.takeDown；菜单已删除，前端无组件
+- method: PUT
+  path: /project/key/republish/{x}
+  reason: 重复别名，调用同一 ProjectInfoService.republish；菜单已删除，前端无组件
+- method: POST
+  path: /project/key/review
+  reason: 重复别名，调用同一 ProjectInfoService.review；菜单已删除，前端无组件
