@@ -1,0 +1,91 @@
+# 全量菜单 / 接口 / 权限映射审计
+
+本文回答“要不要再做一次全量映射”。结论：**要做，但不能只按接口名补，也不能把“权限缺口”当成“不可达”直接排除**。本轮已经用后端 113 个 Controller、515 个基线端点、`sys_menu` / `sys_role_menu` 做了一次全量权限映射，先把真实分类固化下来。
+
+## 1. 口径
+
+- 菜单层：`sys_menu.deleted=0` 的目录/菜单全部核对前端组件是否存在。
+- 接口层：从后端 Controller 的 `@RequestMapping` / `@Get|Post|Put|Delete|PatchMapping` 提取路径，从 `@PreAuthorize` 提取权限标识；注释掉的 `@PreAuthorize` 不算。
+- 权限层：`sys_menu.authority` 允许逗号分隔多个标识，按单个标识拆分；超管 `super_admin=1` 会拿全部菜单权限。
+- 只有“权限标识不在任何有效菜单里”的端点，才是超管也进不去的真不可达；菜单存在但没绑角色的，属于“仅超管可达”，不能算不可达。
+
+## 2. 全量结果
+
+| 分类 | 数量 | 含义 |
+|---|---:|---|
+| 菜单权限可达 | 291 | 权限标识在有效菜单中，至少超管可达 |
+| 公开接口 | 178 | 无 `@PreAuthorize`，匿名或登录即可 |
+| 菜单存在但未绑角色 | 28 | 仅超管可达，普通业务角色 403 |
+| 无有效菜单权限 | 14 | 超管也拿不到权限，真不可达或权限缺口 |
+| 解析未命中 | 4 | `easyTrans` 2 个、`gw/ai-tool` 2 个，需单独确认 |
+
+合计 515，与 OpenAPI 基线一致。
+
+## 3. 无有效菜单权限的 14 个端点
+
+### 3.1 遗留重复别名（8 个，确认排除）
+
+`/project/key/*`，与 `/project/*` 调用同一 service，前端无页面、菜单已 `deleted=1`。已写入 `config/unreachable_endpoints.yaml`。
+
+### 3.2 权限缺口（6 个，不能当遗留排除）
+
+| 端点 | 权限标识 | 现状 |
+|---|---|---|
+| `GET /sys/post/page` | `sys:post:page` | `sys_menu` 无该权限，超管也 403 |
+| `GET /sys/post/{id}` | `sys:post:info` | 同上 |
+| `POST /sys/post` | `sys:post:save` | 同上 |
+| `PUT /sys/post/{id}` | `sys:post:update` | 同上 |
+| `DELETE /sys/post/{id}` | `sys:post:delete` | 同上 |
+| `GET /trade-lead/{id}` | `operationService:tradeLeadManagement:index:info` | 菜单只有 `:page`，列表能进、详情 403 |
+
+这两组不是“接口不存在”，而是**功能可达性缺口**：
+
+- 岗位管理整块没有菜单/权限，前后端都有代码，但任何角色都进不去。
+- 交易线索有列表菜单，没有详情按钮权限，点详情会 403。
+
+建议登记为缺陷或权限配置缺口，不要从覆盖率分母里删掉；否则会把“功能不可用”包装成“覆盖率提升”。
+
+## 4. 菜单存在但未绑角色的 28 个端点
+
+集中在：
+
+- `/monitor/cache/*`、`/monitor/server/*`、`/monitor/user/*`
+- `/sys/log/login|operate|exception|sql/*`
+- `/message/sms/*`
+
+这些菜单在 `sys_menu` 中存在，但 `sys_role_menu` 没有角色绑定，结果是：
+
+- 超管可以访问；
+- 平台运营、协会、企业等普通角色全部 403。
+
+如果这些页面本来就只给超管用，这是预期；如果要给运营用，就是漏绑角色。日常回归可以继续用超管覆盖，但不能算“普通角色可达”。
+
+## 5. 解析未命中的 4 个端点
+
+| 端点 | 判断 |
+|---|---|
+| `GET /easyTrans/proxy/{x}/findById/{x}` | 内部数据透传，非页面入口 |
+| `POST /easyTrans/proxy/{x}/findByIds` | 同上 |
+| `GET /gw/ai-tool/list` | 公开 AI 工具列表，需确认是否仍被前端调用 |
+| `GET /gw/ai-tool/category-counts` | 公开 AI 工具分类计数，需确认是否仍被前端调用 |
+
+这 4 个不影响当前分母，后续单独确认，不和项目发布线混在一起。
+
+## 6. 覆盖率怎么算
+
+当前口径 `515 - 8 = 507`，覆盖 `484`，有效覆盖 **95.5%**，仍然成立。
+
+不建议现在把 `sys/post`、`trade-lead`、`monitor/sms/log` 从分母删除：
+
+- `sys/post`、`trade-lead` 是权限缺口，删掉会掩盖缺陷；
+- `monitor/sms/log` 是仅超管可达，不是不可达；
+- 真正该排除的仍然只有 8 个 `/project/key/*` 遗留别名。
+
+如果后续产品确认 `sys/post` 整块下线、`trade-lead` 详情不做，再把它们写入 `config/unreachable_endpoints.yaml`，并同步调整分子分母；在确认之前保持现状。
+
+## 7. 下一步
+
+1. 把 `sys/post` 5 个端点和 `trade-lead` 详情登记为权限缺口，补最小复现（超管也 403 / 列表进详情 403）。
+2. 跟产品确认 `monitor/sms/log` 是否只给超管；如果要给运营，补角色绑定后再补普通角色用例。
+3. 确认 `gw/ai-tool` 两个公开接口是否仍在使用；不用则登记遗留。
+4. 全量菜单 61 个页面组件已核对存在；后续新增菜单继续按“菜单→组件→API 模块→后端权限”四段校验，不再按接口名猜。
