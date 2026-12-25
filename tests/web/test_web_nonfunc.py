@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from urllib.parse import urlparse
 
 import allure
@@ -319,25 +320,42 @@ def test_open_redirect(browser) -> None:
         page.close()
 
 
+def _playwright_cache_dir() -> str:
+    """定位 Playwright 内核缓存目录（跨平台，不依赖单一环境变量）。
+
+    - 显式设置 ``PLAYWRIGHT_BROWSERS_PATH`` 时以它为准（CI 常用）；
+    - macOS 在 ``~/Library/Caches/ms-playwright``；
+    - Windows 在 ``%LOCALAPPDATA%\\ms-playwright``，Linux 在 ``~/.cache/ms-playwright``。
+
+    之前只拼 ``LOCALAPPDATA``，在 macOS 上它恒为空字符串，拼出来是相对路径
+    ``ms-playwright``，于是 WEB-235 在 Mac 上无论装没装内核都按"未安装"跳过。
+    """
+    override = os.environ.get("PLAYWRIGHT_BROWSERS_PATH", "").strip()
+    if override:
+        return override
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/Library/Caches/ms-playwright")
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~/.cache")
+    return os.path.join(base, "ms-playwright")
+
+
 @allure.story(MODULE)
 @allure.title("WEB-235 Firefox 渲染一致性（Safari 需 macOS 人工）")
 @case("WEB-235", module=MODULE, layer="code", note="Firefox 自动核验；Safari 仅 macOS，本环境不覆盖")
 def test_cross_browser() -> None:
     """客户端内核检测 + 独立进程跑 Firefox，避免与 session 级 sync_playwright 抢事件循环。"""
     import subprocess
-    import sys
 
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     probe = os.path.join(root, "scripts", "crossbrowser_check.py")
     if not os.path.exists(probe):
         pytest.skip("缺少 scripts/crossbrowser_check.py（Firefox 布局核验脚本）")
-    if not os.path.isdir(os.path.join(os.environ.get("LOCALAPPDATA", ""), "ms-playwright", "firefox-1500")):
-        installed = os.listdir(os.path.join(os.environ.get("LOCALAPPDATA", ""), "ms-playwright")) \
-            if os.path.isdir(os.path.join(os.environ.get("LOCALAPPDATA", ""), "ms-playwright")) else []
-        if not any(d.startswith("firefox") for d in installed):
-            pytest.skip(f"本机未安装 Firefox 内核（已装 {[d for d in installed if not d.startswith('.')]}），"
-                        "执行 `python -m playwright install firefox` 后本用例自动启用；"
-                        "Safari 仅 macOS 可用，需在 mac 上人工核验")
+    cache = _playwright_cache_dir()
+    installed = [d for d in os.listdir(cache) if not d.startswith(".")] if os.path.isdir(cache) else []
+    if not any(d.startswith("firefox") for d in installed):
+        pytest.skip(f"本机未安装 Firefox 内核（{cache} 下已装 {installed}），"
+                    "执行 `python -m playwright install firefox` 后本用例自动启用；"
+                    "Safari 仅 macOS 可用，需在 mac 上人工核验")
 
     out = subprocess.run([sys.executable, probe], capture_output=True, text=True, timeout=180,
                          encoding="utf-8", errors="replace")

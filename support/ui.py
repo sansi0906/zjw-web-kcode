@@ -65,6 +65,26 @@ def settle_network(page: Page, *, timeout: int = DEFAULT_TIMEOUT) -> None:
     settle(page, timeout=min(timeout, 3000))
 
 
+def scroll_page(page: Page, delta: int = 800, *, steps: int = 1) -> int:
+    """纵向滚动页面，返回滚动后的 scrollY；用于替代 ``page.mouse.wheel``。
+
+    为什么不直接用滚轮：mobile WebKit（Safari 移动端内核）不支持鼠标滚轮事件，
+    调用即抛 `Mouse wheel is not supported in mobile WebKit`；H5 用例都跑在
+    is_mobile 上下文里，所以滚轮在 Safari 下注定失败。改由脚本滚动后，Chromium /
+    Firefox / WebKit 走同一条路径，用例里不需要任何内核分支。
+
+    每步之间等一帧，给 scroll 监听与图片懒加载留响应时间。
+    """
+    total = 0
+    for _ in range(max(1, steps)):
+        total = page.evaluate(
+            """(dy) => {window.scrollBy(0, dy); return Math.round(window.scrollY);}""",
+            delta,
+        )
+        page.evaluate("() => new Promise(r => requestAnimationFrame(r))")
+    return total
+
+
 def wait_until(
     predicate: Callable[[], bool],
     *,

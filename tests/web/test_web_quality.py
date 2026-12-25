@@ -10,7 +10,7 @@ WEB-210 ~ WEB-215 响应式与断点 / 资源加载 / 视觉一致性（6 条）
 """
 from __future__ import annotations
 
-from support.ui import settle, settle_network
+from support.ui import scroll_page, settle, settle_network
 from tests.fixtures.browser import desktop_viewport, h5_device_kwargs
 
 import pytest
@@ -220,7 +220,7 @@ def test_pc_h5_data_consistency(browser, request: pytest.FixtureRequest) -> None
         h5.goto(settings.base_url, wait_until="domcontentloaded", timeout=45000)
         settle_network(h5)
         for _ in range(10):
-            h5.mouse.wheel(0, 800)
+            scroll_page(h5, 800)
             settle(h5)
         settle_network(h5)
         h5_text = h5.inner_text("body")
