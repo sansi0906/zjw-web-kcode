@@ -43,6 +43,15 @@
 - 岗位管理整块没有菜单/权限，前后端都有代码，但任何角色都进不去。
 - 交易线索有列表菜单，没有详情按钮权限，点详情会 403。
 
+已固化为回归：
+
+- `tests/api/test_permission_gap_scan.py::test_sys_post_read_expected_available`（API-193，BUG-048）
+- `tests/api/test_permission_gap_scan.py::test_sys_post_write_denied_for_super_admin`（API-194）
+- `tests/api/test_permission_gap_scan.py::test_area_province_city_cache_name_bug`（API-196，BUG-047）
+- 交易线索详情沿用 `tests/mixed/test_config_content_core_endpoints.py::test_trade_lead_page_and_detail`（BUG-016）
+
+`province-city` 的 400 不是参数问题：缓存名 `province_city_10m_30m_1024` 含下划线，`RedissonSpringExtCacheManager` 按 `_` 拆分后把 `city` 当成 TTL，`DurationStyle.detectAndParse("city")` 固定抛错。该接口当前前端未引用，但属于真实接口缺陷。
+
 建议登记为缺陷或权限配置缺口，不要从覆盖率分母里删掉；否则会把“功能不可用”包装成“覆盖率提升”。
 
 ## 4. 菜单存在但未绑角色的 28 个端点
@@ -73,7 +82,7 @@
 
 ## 6. 覆盖率怎么算
 
-当前口径 `515 - 8 = 507`，覆盖 `484`，有效覆盖 **95.5%**，仍然成立。
+当前口径 `515 - 8 = 507`，覆盖 `490`，有效覆盖 **96.6%**，仍然成立。
 
 不建议现在把 `sys/post`、`trade-lead`、`monitor/sms/log` 从分母删除：
 
@@ -85,7 +94,8 @@
 
 ## 7. 下一步
 
-1. 把 `sys/post` 5 个端点和 `trade-lead` 详情登记为权限缺口，补最小复现（超管也 403 / 列表进详情 403）。
+1. `sys/post` 5 个端点和 `trade-lead` 详情已补最小复现：岗位管理 403（BUG-048）、列表进详情 403（BUG-016）；分别见 API-193/194 和 BUG-016。
 2. 跟产品确认 `monitor/sms/log` 是否只给超管；如果要给运营，补角色绑定后再补普通角色用例。
 3. 确认 `gw/ai-tool` 两个公开接口是否仍在使用；不用则登记遗留。
-4. 全量菜单 61 个页面组件已核对存在；后续新增菜单继续按“菜单→组件→API 模块→后端权限”四段校验，不再按接口名猜。
+4. 缓存只读已验证 `info`、按 token 前缀查 Key、按 token Key 读值；3 个 DELETE 按风险不测，`getCacheKeys` 全库扫描主动跳过。
+5. 全量菜单页面组件已核对存在；后续新增菜单继续按“菜单→组件→API 模块→后端权限”四段校验，不再按接口名猜。
