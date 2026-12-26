@@ -9,6 +9,7 @@
 
 后台写操作仍由 API 生命周期用例承担，本文件只做页面可达性和渲染冒烟。
 """
+
 from __future__ import annotations
 
 import allure
@@ -17,6 +18,7 @@ from playwright.sync_api import Page, expect
 
 from config.settings import settings
 from support.case_ids import case
+from tests.mixed.chain_support import connect_db
 
 pytestmark = [pytest.mark.web, pytest.mark.regression, pytest.mark.smoke]
 
@@ -39,6 +41,19 @@ IGNORED_CONSOLE = (
     "Failed to load resource",
 )
 
+# 超管没有企业/协会上下文，这两页是“我的基本信息”角色页，由对应角色专项覆盖，
+# 不纳入超管全菜单扫描；其余页面菜单均按 sys_menu 的真实 url 扫描。
+ROLE_PROFILE_ROUTES = {
+    "enterpriseInfo/basicInfo/index",
+    "associationInfo/basicInfo/index",
+}
+
+# 角色资料页在无对应上下文（如超管）时后端返回 null，前端直接取属性会崩溃白屏。
+ROLE_PROFILE_PAGES = {
+    "企业基本信息": "enterpriseInfo/basicInfo/index",
+    "协会基本信息": "associationInfo/basicInfo/index",
+}
+
 
 def _goto(page: Page, route: str, marker: str, label: str) -> None:
     page.goto(f"{MANAGER}/#{route}", wait_until="domcontentloaded", timeout=45000)
@@ -57,9 +72,11 @@ def _run_routes(page: Page, routes: list[tuple[str, str, str]]) -> None:
     page.on("pageerror", lambda exc: page_errors.append(str(exc)))
     page.on(
         "response",
-        lambda response: bad_responses.append(f"{response.status} {response.url}")
-        if response.status >= 500 and "/api/" in response.url
-        else None,
+        lambda response: (
+            bad_responses.append(f"{response.status} {response.url}")
+            if response.status >= 500 and "/api/" in response.url
+            else None
+        ),
     )
 
     def _console(msg) -> None:
@@ -110,3 +127,106 @@ def test_association_manager_smoke(association_page: Page) -> None:
 @case("PERM-104", module="管理后台UI冒烟", layer="flow")
 def test_enterprise_manager_smoke(enterprise_page: Page) -> None:
     _run_routes(enterprise_page, [HOME, PROJECT, DEMAND, MATERIAL_SALE])
+
+
+@pytest.fixture(scope="module")
+def page_menu_routes() -> list[tuple[str, str]]:
+    """从 sys_menu 读取真实页面菜单，避免手写路由清单漂移。"""
+    db = connect_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                "select name,url from sys_menu "
+                "where deleted=0 and type=0 and url is not null and url<>'' "
+                "order by sort,id"
+            )
+            rows = cur.fetchall()
+    finally:
+        db.close()
+    routes = [(name, url) for name, url in rows if url not in ROLE_PROFILE_ROUTES]
+    assert len(routes) >= 55, f"页面菜单数量异常: {len(routes)}"
+    return routes
+
+
+def _check_menu_page(page: Page, name: str, route: str) -> None:
+    page.goto(f"{MANAGER}/#{route}", wait_until="domcontentloaded", timeout=45000)
+    assert route in page.url, f"{name} 路由未生效: {page.url}"
+    assert "/404" not in page.url, f"{name} 被重定向到 404: {page.url}"
+    assert "页面不存在" not in page.locator("body").inner_text(), f"{name} 显示页面不存在"
+    if route == HOME[0]:
+        expect(page.locator(HOME[1]).first).to_be_visible(timeout=30000)
+        return
+    content = page.locator(".layout-card").first
+    expect(content).to_be_visible(timeout=20000)
+    page.wait_for_timeout(900)
+    assert len(content.inner_text().strip()) >= 10, f"{name} 页面内容为空"
+
+
+@allure.epic("管理后台")
+@allure.feature("UI 冒烟")
+@allure.title("PERM-115 超管：全部页面菜单路由可打开且无 JS/API 错误")
+@case("PERM-115", module="管理后台UI冒烟", layer="flow")
+def test_admin_all_menu_routes(admin_page: Page, page_menu_routes: list[tuple[str, str]]) -> None:
+    """按 sys_menu 全量扫描页面菜单，兜住“菜单在但页面打不开/白屏”。
+
+    只做只读导航，不点击新增/编辑/删除；角色资料页由对应角色专项覆盖。
+    """
+    page_errors: list[str] = []
+    bad_responses: list[str] = []
+    console_errors: list[str] = []
+    admin_page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+    admin_page.on(
+        "response",
+        lambda response: (
+            bad_responses.append(f"{response.status} {response.url}")
+            if response.status >= 500 and "/api/" in response.url
+            else None
+        ),
+    )
+
+    def _console(msg) -> None:
+        if msg.type != "error":
+            return
+        text = msg.text
+        if any(noise in text for noise in IGNORED_CONSOLE):
+            return
+        console_errors.append(text)
+
+    admin_page.on("console", _console)
+
+    issues: list[str] = []
+    for name, route in page_menu_routes:
+        page_errors.clear()
+        bad_responses.clear()
+        console_errors.clear()
+        try:
+            _check_menu_page(admin_page, name, route)
+        except Exception as exc:  # noqa: BLE001 - 汇总所有路由问题后一次性报告
+            issues.append(f"{name}({route}) 打开失败: {type(exc).__name__}: {str(exc)[:160]}")
+        if page_errors:
+            issues.append(f"{name}({route}) JS 异常: {page_errors[:1]}")
+        if bad_responses:
+            issues.append(f"{name}({route}) API 5xx: {bad_responses[:1]}")
+        if console_errors:
+            issues.append(f"{name}({route}) console error: {console_errors[:1]}")
+
+    assert not issues, "后台页面菜单存在问题:\n" + "\n".join(issues)
+
+
+@pytest.mark.known_bug("BUG-051", reason="超管无企业/协会上下文时角色资料页空值崩溃白屏")
+@allure.epic("管理后台")
+@allure.feature("UI 冒烟")
+@allure.title("PERM-116 角色资料页：无上下文时应空态降级而非 JS 崩溃")
+@case("PERM-116", module="管理后台UI冒烟", layer="flow")
+def test_role_profile_pages_null_safe(admin_page: Page) -> None:
+    """超管直开“我的企业/协会基本信息”时，后端返回 null 不应导致整页白屏。"""
+    errors: list[str] = []
+    admin_page.on("pageerror", lambda exc: errors.append(str(exc)))
+    issues: list[str] = []
+    for label, route in ROLE_PROFILE_PAGES.items():
+        errors.clear()
+        admin_page.goto(f"{MANAGER}/#{route}", wait_until="domcontentloaded", timeout=45000)
+        admin_page.wait_for_timeout(1500)
+        if errors:
+            issues.append(f"{label}({route}) 未捕获 JS 异常: {errors[0][:160]}")
+    assert not issues, "角色资料页空值未兜底:\n" + "\n".join(issues)

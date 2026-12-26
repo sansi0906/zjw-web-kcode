@@ -173,6 +173,21 @@
 
 ---
 
+## BUG-051 管理后台角色资料页无上下文时空值崩溃白屏
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 一般（页面白屏，影响角色可维护性） |
+| 影响范围 | 管理后台 `enterpriseInfo/basicInfo/index`（企业基本信息）、`associationInfo/basicInfo/index`（协会基本信息）；超管或其他无对应企业/协会上下文的账号直开 |
+| 复现步骤 | 超管登录管理后台 → 直接访问 `#/enterpriseInfo/basicInfo/index` 或 `#/associationInfo/basicInfo/index` |
+| 实际结果 | 页面空白；`enterpriseInfo` 抛 `TypeError: Cannot read properties of null (reading 'reviewList')`，`associationInfo` 抛 `Cannot read properties of null (reading 'reviewStatus')` |
+| 期望结果 | 接口返回 `null` 时应展示空态或“暂无企业/协会信息”，不应整页白屏 |
+| 根因 | `enterpriseInfo/basicInfo/index.vue` 第 160-163 行把接口结果直接赋给 `dataForm.value` 后取 `res.reviewList`；`associationInfo/basicInfo/index.vue` 同样直接取 `reviewStatus`；后端对无上下文账号返回 `null` 时未做兜底 |
+| 用例处理 | `tests/web/test_web_admin_smoke.py::test_role_profile_pages_null_safe`（PERM-116）挂 `known_bug("BUG-051")`，断言两页无未捕获 JS 异常；修复后 XPASS 需摘标记。PERM-115 全菜单扫描仍排除这两页，避免同一问题重复报错 |
+| 证据 | 2026-12-26 测试环境复现；PERM-116 单测 `1 xfailed`，两页均捕获到上述 JS 异常 |
+
+---
+
 ## 已修复（测试代码侧）
 
 | 编号 | 说明 |
