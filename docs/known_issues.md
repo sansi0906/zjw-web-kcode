@@ -152,9 +152,24 @@
 | 复现步骤 | 企业新增需求 → 协会审核通过 → 平台审核发布 → 平台下架 → 平台点击“上架” |
 | 实际结果 | `PUT /demand-release/republish/{id}` 返回 403“没有权限, 禁止访问”；同一平台账号下架 `takeDown` 正常，超管重新发布正常 |
 | 期望结果 | 平台账号既然已绑定 `requirementRelease:requirementReleaseList:index:takeUp` 且菜单显示“上架”，应能重新发布 |
-| 初步定位 | 不是服务层状态问题（需求已处于 `off_shelf`），而是菜单权限与实际鉴权结果不一致；需后端检查权限加载/URL 鉴权链路 |
+| 根因 | 平台角色 `2328507242854621184` 与需求上架菜单 `2329854215373332480`（`requirementRelease:requirementReleaseList:index:takeUp`）在 `sys_role_menu` 中的关联行 `deleted=1`（两条均被软删），运行时 `@PreAuthorize` 取不到该 authority；同角色 `takeDown` 关联为 `deleted=0`，所以下架正常、上架 403。超管不受菜单鉴权限制，故可成功。修复应在角色授权数据侧恢复 `deleted=0`，无需改接口代码 |
 | 用例处理 | `tests/api/test_project_demand_lifecycle.py::test_demand_republish_platform_permission`（API-205）已挂 `known_bug("BUG-049")`；修复后 XPASS，需摘标记 |
-| 证据 | 2026-12-25 测试环境复现；同链路超管 `republish` 返回 `code=0` |
+| 证据 | 2026-12-25 测试环境复现；`sys_role_menu` 两条关联均 `deleted=1`；同链路超管 `republish` 返回 `code=0` |
+
+---
+
+## BUG-050 管理后台建材出售平台账号可点“重新发布”但接口 400101
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 一般（前后端权限不一致，操作必失败） |
+| 影响范围 | 管理后台“建材出售”列表 → 已下架数据 → 重新发布；平台运营角色。设备出售/出租、建材出租共用同一服务层校验，风险一致 |
+| 复现步骤 | 企业新增建材出售 → 协会审核通过 → 平台发布 → 平台下架 → 平台点击“重新发布” |
+| 实际结果 | 按钮可见可点，`PUT /material-sale/{ids}/republish` 返回 HTTP 200 + `code=400101`“当前暂无重新发布权限” |
+| 期望结果 | 既然前端按 `takeUp` 权限展示按钮、平台角色该权限为 `deleted=0`，平台点击应能重新发布；或后端明确不允许时前端不应展示按钮 |
+| 根因 | `MaterialController.republish` 的 `@PreAuthorize` 用 `buildingMaterialsSale:index:edit`，平台角色该权限为 `deleted=0`，能进入 Controller；但 `MaterialServiceImpl.republish` 第 174 行强制 `SecurityUser.getUser().getType() == UserTypeExtEnum.ENTERPRISE`，平台 `type=1` 被拒。另前端按钮用 `takeUp`，与 Controller 的 `edit` 权限码也不一致 |
+| 用例处理 | 后台 UI `PERM-109` 的平台下架链路正常，重新发布改由企业账号完成；平台被拒由 `tests/api/test_supply_review_chain.py::test_material_sale_platform_republish_rejected`（API-206）挂 `known_bug("BUG-050")` 固化，修复后 XPASS 需摘标记 |
+| 证据 | 2026-12-26 测试环境复现；企业账号同接口可成功，平台账号固定 400101 |
 
 ---
 

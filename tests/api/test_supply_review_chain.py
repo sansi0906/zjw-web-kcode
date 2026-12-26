@@ -300,3 +300,57 @@ def test_material_rent_association_then_platform() -> None:
         payload=_material_payload(_tag(), rent=True),
         support_top=False,
     )
+
+
+@allure.epic("供应大厅")
+@allure.feature("租售两段审核")
+@allure.title("建材出售：平台下架后重新发布被服务层拒绝（BUG-050）")
+@case_seq(["API-206"], module="供应租售两段审核状态机", layer="code")
+@pytest.mark.endpoint("POST", "/material-sale")
+@pytest.mark.endpoint("POST", "/material-sale/review")
+@pytest.mark.endpoint("PUT", "/material-sale/{ids}/take-down")
+@pytest.mark.endpoint("PUT", "/material-sale/{ids}/republish")
+@pytest.mark.known_bug(
+    "BUG-050",
+    reason="后台对平台账号展示重新发布按钮，但 MaterialServiceImpl.republish 仅允许企业用户，返回 400101",
+)
+def test_material_sale_platform_republish_rejected() -> None:
+    api = ChainApi()
+    enterprise = api.login(ENTERPRISE_MOBILE)
+    association = api.login(ASSOCIATION_MOBILE)
+    platform = api.login(PLATFORM_MOBILE)
+    db = connect_db()
+    payload = _material_payload(_tag(), rent=False)
+    row_id: int | None = None
+    try:
+        _, body = api.call("POST", "/material-sale", token=enterprise, json_body=payload)
+        assert business_ok(body), f"新增失败: {body}"
+        row_id = _latest_id(db, "material", payload["title"])
+        assert row_id, "material 新增后未落库"
+
+        _, body = api.call(
+            "POST",
+            "/material-sale/review",
+            token=association,
+            json_body={"id": row_id, "reviewStatus": "review_pass", "remark": "AUTOTEST 协会通过"},
+        )
+        assert business_ok(body), f"协会审核失败: {body}"
+        _, body = api.call(
+            "POST",
+            "/material-sale/review",
+            token=platform,
+            json_body={"id": row_id, "reviewStatus": "release", "remark": "AUTOTEST 平台发布"},
+        )
+        assert business_ok(body), f"平台发布失败: {body}"
+        _assert_state(db, "material", row_id, "release", "review_pass")
+
+        _, body = api.call("PUT", f"/material-sale/{row_id}/take-down", token=platform)
+        assert business_ok(body), f"平台下架失败: {body}"
+        _assert_state(db, "material", row_id, "off_shelf", "review_pass")
+
+        _, body = api.call("PUT", f"/material-sale/{row_id}/republish", token=platform)
+        assert business_ok(body), f"平台重新发布应成功: {body}"
+        _assert_state(db, "material", row_id, "wait_audit", "wait_review")
+    finally:
+        _delete_row(db, "material", row_id)
+        db.close()

@@ -741,3 +741,65 @@ def test_demand_reject_edit_resubmit(
             row_id = row["id"] if row else None
         if row_id:
             _delete_row(db, "demand_release_info", row_id, edited_title)
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-110 企业信息审核：后台审核通过 → 库状态 → 官网企业详情")
+@case("PERM-110", module="管理后台关键表单", layer="ui")
+@pytest.mark.endpoint("PUT", "/enterprise/review/{id}")
+def test_enterprise_profile_review_admin(
+    ui_enterprise,
+    operator_page: Page,
+) -> None:
+    db, enterprise = ui_enterprise
+    ent_id = enterprise["id"]
+    name = enterprise["name"]
+    with db.cursor() as cur:
+        cur.execute(
+            "update enterprise_info set review_status='wait_review', review_remark='' where id=%s",
+            (ent_id,),
+        )
+    db.commit()
+    assert _wait_db_row(
+        db,
+        "select review_status from enterprise_info where id=%s",
+        (ent_id,),
+        lambda r: r["review_status"] == "wait_review",
+    ), "临时企业未进入待审核"
+
+    _open_manager(operator_page, "operationService/client/index")
+    phone_input = operator_page.locator('input[placeholder="联系人手机号"]').first
+    expect(phone_input).to_be_visible(timeout=15000)
+    phone_input.fill(enterprise["contact_phone"])
+    operator_page.get_by_role("button", name="查询", exact=True).click()
+    row = operator_page.locator(".el-table__body-wrapper tbody tr").filter(has_text=name).first
+    expect(row).to_be_visible(timeout=20000)
+    row.get_by_role("button", name="审核", exact=True).click()
+    dialog = _dialog(operator_page)
+    expect(dialog.get_by_text("审核结果", exact=True)).to_be_visible(timeout=10000)
+    dialog.get_by_text("审核通过", exact=True).click()
+    response, body = _submit_form(
+        operator_page,
+        dialog,
+        f"/enterprise/review/{ent_id}",
+        method="PUT",
+    )
+    sent = response.request.post_data_json
+    assert sent["reviewStatus"] == "review_pass", f"审核请求未提交通过: {sent}"
+    assert sent["id"] == ent_id or str(sent["id"]) == str(ent_id), sent
+
+    reviewed = _wait_db_row(
+        db,
+        "select review_status,status from enterprise_info where id=%s",
+        (ent_id,),
+        lambda r: r["review_status"] == "review_pass",
+    )
+    assert reviewed, "后台审核通过未落库"
+
+    operator_page.goto(
+        f"{settings.base_url.rstrip('/')}/merchant/detail/{ent_id}",
+        wait_until="domcontentloaded",
+        timeout=45000,
+    )
+    expect(operator_page.get_by_text(name, exact=True).first).to_be_visible(timeout=25000)

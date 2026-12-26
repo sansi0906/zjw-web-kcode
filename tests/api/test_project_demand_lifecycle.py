@@ -284,12 +284,12 @@ def test_demand_publish_lifecycle() -> None:
 
 @allure.epic("需求发布")
 @allure.feature("两段审核写生命周期")
-@allure.title("API-205 平台账号应能重新发布已下架需求（当前 403，BUG-049）")
+@allure.title("API-205 平台账号应能重新发布已下架需求（takeUp 关联被软删，BUG-049）")
 @case("API-205", module="项目/需求写生命周期", layer="code")
 @pytest.mark.endpoint("PUT", "/demand-release/republish/{ids}")
 @pytest.mark.known_bug(
     "BUG-049",
-    reason="平台账号已有需求上架菜单权限，但 PUT /demand-release/republish/{id} 返回 403；超管可成功",
+    reason="平台角色的需求 takeUp 菜单关联在 sys_role_menu 中 deleted=1，运行时无 authority，PUT /demand-release/republish/{id} 返回 403；超管可成功",
 )
 def test_demand_republish_platform_permission() -> None:
     api = ChainApi()
