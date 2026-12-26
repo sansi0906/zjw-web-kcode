@@ -12,6 +12,7 @@
 - 数据按标题定位，结束后按主键硬删除，不碰固定企业、协会和已有项目/需求；
 - 断言分四层：表单请求体、接口响应、数据库状态、官网前台渲染。
 """
+
 from __future__ import annotations
 
 import re
@@ -28,6 +29,7 @@ from support.case_ids import case
 from support.login import login
 from support.urls import absolute_url
 from tests.mixed.chain_support import (
+    ChainApi,
     business_ok,
     cleanup,
     cleanup_enterprise_account,
@@ -87,19 +89,16 @@ def ui_enterprise():
     finally:
         with db.cursor() as cur:
             cur.execute(
-                "delete from project_info where enterprise_id=%s "
-                "and project_title like 'AUTOTEST_%%'",
+                "delete from project_info where enterprise_id=%s and project_title like 'AUTOTEST_%%'",
                 (enterprise["id"],),
             )
             cur.execute(
-                "delete from demand_release_info where enterprise_id=%s "
-                "and demand_title like 'AUTOTEST_%%'",
+                "delete from demand_release_info where enterprise_id=%s and demand_title like 'AUTOTEST_%%'",
                 (enterprise["id"],),
             )
         cleanup_enterprise_account(db, enterprise, user_id)
         cleanup(db, enterprise_ids=[enterprise["id"]])
         db.close()
-
 
 
 def _tag() -> str:
@@ -113,9 +112,7 @@ def _dialog(page: Page):
 
 
 def _form_item(dialog, label: str, index: int = 0):
-    items = dialog.locator(
-        f'.el-form-item:has(.el-form-item__label:text-is("{label}"))'
-    )
+    items = dialog.locator(f'.el-form-item:has(.el-form-item__label:text-is("{label}"))')
     expect(items.nth(index)).to_be_visible(timeout=10000)
     return items.nth(index)
 
@@ -228,7 +225,11 @@ def _submit_audit(
 
 
 def _delete_row(db, table: str, row_id: int, title: str) -> None:
-    row = db_row(db, f"select {table == 'project_info' and 'project_title' or 'demand_title'} as title from {table} where id=%s", (row_id,))
+    row = db_row(
+        db,
+        f"select {table == 'project_info' and 'project_title' or 'demand_title'} as title from {table} where id=%s",
+        (row_id,),
+    )
     if row:
         assert str(row["title"]).startswith("AUTOTEST_"), f"拒绝清理非 AUTOTEST 数据: {row}"
     with db.cursor() as cur:
@@ -360,9 +361,7 @@ def test_project_form_to_public(
         _select_option(page, dialog, "所属协会", ASS_NAME)
 
         submit = dialog.get_by_role("button", name="确定", exact=True)
-        with page.expect_response(
-            _response_matcher("POST", "/project"), timeout=30000
-        ) as info:
+        with page.expect_response(_response_matcher("POST", "/project"), timeout=30000) as info:
             submit.click()
         response = info.value
         assert response.status == 200, f"项目保存 HTTP {response.status}"
@@ -425,8 +424,7 @@ def test_project_form_to_public(
         if row_id is None:
             row = db_row(
                 db,
-                "select id from project_info where project_title=%s and deleted=0 "
-                "order by create_time desc limit 1",
+                "select id from project_info where project_title=%s and deleted=0 order by create_time desc limit 1",
                 (title,),
             )
             row_id = row["id"] if row else None
@@ -469,9 +467,7 @@ def test_demand_form_to_public(
         _select_option(page, dialog, "所属协会", ASS_NAME)
 
         submit = dialog.get_by_role("button", name="确定", exact=True)
-        with page.expect_response(
-            _response_matcher("POST", "/demand-release"), timeout=30000
-        ) as info:
+        with page.expect_response(_response_matcher("POST", "/demand-release"), timeout=30000) as info:
             submit.click()
         response = info.value
         assert response.status == 200, f"需求保存 HTTP {response.status}"
@@ -563,9 +559,7 @@ def test_project_reject_edit_resubmit(
     edited_detail = f"AUTOTEST 驳回后修改详情 {tag}"
     row_id: int | None = None
     try:
-        row_id = _create_project_ui(
-            page, enterprise, db, title, f"AUTOTEST-UI-BID-{tag}", "AUTOTEST 驳回前详情"
-        )
+        row_id = _create_project_ui(page, enterprise, db, title, f"AUTOTEST-UI-BID-{tag}", "AUTOTEST 驳回前详情")
 
         remark = f"AUTOTEST 驳回原因 {tag}"
         _submit_audit(
@@ -608,9 +602,11 @@ def test_project_reject_edit_resubmit(
             db,
             "select project_title,status,review_status from project_info where id=%s",
             (row_id,),
-            lambda r: r["project_title"] == edited_title
-            and str(r["status"]) == "wait_audit"
-            and str(r["review_status"]) == "wait_review",
+            lambda r: (
+                r["project_title"] == edited_title
+                and str(r["status"]) == "wait_audit"
+                and str(r["review_status"]) == "wait_review"
+            ),
         )
         assert edited["project_title"] == edited_title
 
@@ -620,9 +616,11 @@ def test_project_reject_edit_resubmit(
             db,
             "select project_title,status,review_status,publish_time from project_info where id=%s",
             (row_id,),
-            lambda r: r["project_title"] == edited_title
-            and str(r["status"]) == "release"
-            and str(r["review_status"]) == "review_pass",
+            lambda r: (
+                r["project_title"] == edited_title
+                and str(r["status"]) == "release"
+                and str(r["review_status"]) == "review_pass"
+            ),
         )
         assert released["publish_time"], f"编辑重提后 publish_time 为空: {released}"
 
@@ -712,9 +710,11 @@ def test_demand_reject_edit_resubmit(
             db,
             "select demand_title,status,review_status from demand_release_info where id=%s",
             (row_id,),
-            lambda r: r["demand_title"] == edited_title
-            and str(r["status"]) == "wait_audit"
-            and str(r["review_status"]) == "wait_review",
+            lambda r: (
+                r["demand_title"] == edited_title
+                and str(r["status"]) == "wait_audit"
+                and str(r["review_status"]) == "wait_review"
+            ),
         )
         assert edited["demand_title"] == edited_title
 
@@ -724,9 +724,11 @@ def test_demand_reject_edit_resubmit(
             db,
             "select demand_title,status,review_status,publish_time from demand_release_info where id=%s",
             (row_id,),
-            lambda r: r["demand_title"] == edited_title
-            and str(r["status"]) == "release"
-            and str(r["review_status"]) == "review_pass",
+            lambda r: (
+                r["demand_title"] == edited_title
+                and str(r["status"]) == "release"
+                and str(r["review_status"]) == "review_pass"
+            ),
         )
         assert released["publish_time"], f"编辑重提后 publish_time 为空: {released}"
 
@@ -813,6 +815,7 @@ def test_enterprise_profile_review_admin(
         timeout=45000,
     )
     expect(operator_page.get_by_text(name, exact=True).first).to_be_visible(timeout=25000)
+
 
 @allure.epic("管理后台")
 @allure.feature("关键表单联动")
@@ -927,3 +930,189 @@ def test_news_form_to_public_detail(page: Page) -> None:
                 (title, edited_title),
             )
         db.close()
+
+
+def _col_index(page: Page, header: str) -> int:
+    """按表头文案定位列序号，避免列顺序调整后断言错位。"""
+    headers = page.locator(".el-table__header-wrapper thead th")
+    expect(headers.first).to_be_visible(timeout=20000)
+    for i in range(headers.count()):
+        if headers.nth(i).inner_text().strip() == header:
+            return i
+    raise AssertionError(f"未找到表头: {header}")
+
+
+def _row_switch(page: Page, title: str, header: str):
+    row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+    expect(row).to_be_visible(timeout=20000)
+    switch = row.locator("td").nth(_col_index(page, header)).locator(".el-switch").first
+    expect(switch).to_be_visible(timeout=10000)
+    return switch
+
+
+def _public_news_total(api, title: str) -> int:
+    resp, body = api.call(
+        "GET",
+        "/gw/news/pub/page",
+        params={"page": 1, "limit": 10, "title": title},
+    )
+    assert resp.status_code == 200 and business_ok(body), f"公开新闻列表查询失败: {body}"
+    return int((body.get("data") or {}).get("total") or 0)
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-117 新闻资讯：列表启用/置顶开关 -> 接口 -> 数据库 -> 公开列表")
+@case("PERM-117", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("PUT", "/news/enable/{id}/{id}")
+@pytest.mark.endpoint("PUT", "/news/top/{id}/{id}")
+def test_news_list_switch_lifecycle(page: Page) -> None:
+    """列表开关不是纯前端状态：每次点击都要落库，并影响公开列表消费。
+
+    只创建 AUTOTEST 标题的临时新闻，结束按 id 硬删除。
+    """
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻开关_{tag}"
+    body = f"AUTOTEST_NEWS_SWITCH_{tag}"
+    news_id: int | None = None
+    api = ChainApi()
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=settings.account_super_admin)
+
+        _open_manager(page, NEWS_ROUTE)
+        page.get_by_role("button", name="新增新闻", exact=True).click()
+        dialog = _dialog(page)
+        _select_option(page, dialog, "分类", "政策资讯")
+        dialog.locator('input[placeholder="请输入新闻标题"]').fill(title)
+        _fill_textarea(dialog, "简介", f"自动化新闻开关简介_{tag}")
+        _set_switch(dialog, "启用状态", on=True)
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(body)
+
+        _, payload = _submit_form(page, dialog, "/news", method="POST")
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,enabled_status,top_status from news_info where title=%s",
+            (title,),
+            lambda r: True,
+        )
+        news_id = int(created["id"])
+        assert created["enabled_status"] == 1 and created["top_status"] == 0, created
+        assert _public_news_total(api, title) == 1, "新增启用新闻未进入公开列表"
+
+        _open_manager(page, NEWS_ROUTE)
+        search = page.locator('input[placeholder="请输入新闻标题"]').first
+        expect(search).to_be_visible(timeout=15000)
+        search.fill(title)
+        page.get_by_role("button", name="查询", exact=True).click()
+
+        enabled_switch = _row_switch(page, title, "启用状态")
+        assert "is-checked" in (enabled_switch.get_attribute("class") or ""), "启用开关初始应为开"
+        top_switch = _row_switch(page, title, "置顶状态")
+        assert "is-checked" not in (top_switch.get_attribute("class") or ""), "置顶开关初始应为关"
+
+        with page.expect_response(lambda r: f"/news/enable/{news_id}/0" in r.url and r.request.method == "PUT") as info:
+            enabled_switch.click()
+        assert info.value.status == 200, info.value.status
+        assert _wait_db_row(
+            db,
+            "select enabled_status from news_info where id=%s",
+            (news_id,),
+            lambda r: int(r["enabled_status"]) == 0,
+        ), "关闭启用未落库"
+        expect(
+            page.locator(".el-table__body-wrapper tbody tr")
+            .filter(has_text=title)
+            .first.locator("td")
+            .nth(_col_index(page, "启用状态"))
+            .locator(".el-switch")
+        ).not_to_have_class(re.compile(r"is-checked"), timeout=15000)
+        assert _public_news_total(api, title) == 0, "禁用后公开列表仍可见"
+
+        with page.expect_response(lambda r: f"/news/enable/{news_id}/1" in r.url and r.request.method == "PUT") as info:
+            _row_switch(page, title, "启用状态").click()
+        assert info.value.status == 200, info.value.status
+        assert _wait_db_row(
+            db,
+            "select enabled_status from news_info where id=%s",
+            (news_id,),
+            lambda r: int(r["enabled_status"]) == 1,
+        ), "重新启用未落库"
+        assert _public_news_total(api, title) == 1, "重新启用后公开列表未恢复"
+
+        with page.expect_response(lambda r: f"/news/top/{news_id}/1" in r.url and r.request.method == "PUT") as info:
+            _row_switch(page, title, "置顶状态").click()
+        assert info.value.status == 200, info.value.status
+        assert _wait_db_row(
+            db,
+            "select top_status from news_info where id=%s",
+            (news_id,),
+            lambda r: int(r["top_status"]) == 1,
+        ), "置顶未落库"
+
+        with page.expect_response(lambda r: f"/news/top/{news_id}/0" in r.url and r.request.method == "PUT") as info:
+            _row_switch(page, title, "置顶状态").click()
+        assert info.value.status == 200, info.value.status
+        assert _wait_db_row(
+            db,
+            "select top_status from news_info where id=%s",
+            (news_id,),
+            lambda r: int(r["top_status"]) == 0,
+        ), "取消置顶未落库"
+    finally:
+        with db.cursor() as cur:
+            cur.execute("delete from news_info where id=%s or title=%s", (news_id, title))
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-118 新闻资讯：必填/长度边界在提交前被前端拦截")
+@case("PERM-118", module="管理后台关键表单", layer="flow")
+def test_news_form_required_and_length_guards(page: Page) -> None:
+    """空表单不能发请求；标题/简介按控件上限截断，不把超长内容送到后端。"""
+    posted: list[str] = []
+
+    def _collect_post(response_request) -> None:
+        url = response_request.url.split("?")[0].rstrip("/")
+        if response_request.method == "POST" and url.endswith("/news"):
+            posted.append(response_request.url)
+
+    page.on("request", _collect_post)
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=settings.account_super_admin)
+
+        _open_manager(page, NEWS_ROUTE)
+        page.get_by_role("button", name="新增新闻", exact=True).click()
+        dialog = _dialog(page)
+
+        dialog.get_by_role("button", name="确定", exact=True).click()
+        expect(dialog.locator(".el-form-item__error").first).to_be_visible(timeout=10000)
+        errors = dialog.locator(".el-form-item__error").all_inner_texts()
+        for expected in ("请选择分类", "请输入新闻标题", "请输入简介", "请输入新闻详情"):
+            assert any(expected in text for text in errors), f"缺少必填提示 {expected}: {errors}"
+        # 封面默认选中第一张默认图，因此空表单只应缺分类/标题/简介/详情四项。
+        expect(dialog.locator(".defaultCoverList .el-radio.is-checked").first).to_be_visible(timeout=10000)
+
+        page.wait_for_timeout(800)
+        assert not posted, f"必填未通过仍提交了请求: {posted}"
+
+        title_input = dialog.locator('input[placeholder="请输入新闻标题"]')
+        title_input.fill("测" * 60)
+        assert len(title_input.input_value()) == 50, "标题未按 50 字上限截断"
+
+        intro = _form_item(dialog, "简介").locator("textarea").first
+        intro.fill("简" * 160)
+        assert len(intro.input_value()) == 150, "简介未按 150 字上限截断"
+
+        dialog.get_by_role("button", name="关闭页面", exact=True).click()
+    finally:
+        page.remove_listener("request", _collect_post)
