@@ -218,6 +218,21 @@
 
 ---
 
+## BUG-054 登录状态失效时保存仍提示「操作成功」并自动关闭表单
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 严重（误导性反馈：用户以为已保存，实际未写入，且表单被关闭、已填内容丢失） |
+| 影响范围 | 管理后台全部经统一 axios 实例的写操作，业务码 400/401 的场景（token 过期、被其他会话顶掉） |
+| 复现步骤 | 平台/超管登录管理后台 → 新闻资讯 → 新增新闻填合法内容 → 让保存请求返回 `{"code":401}` |
+| 实际结果 | ① 弹出「您的登录状态已失效，请及时重新登录以继续操作」；② 同时出现「操作成功」提示（存活 500ms）；③ 提示关闭后表单弹窗自动关闭；④ 此时 `localStorage.maToken` 仍在，未点「重新登录」前不会清 token、不跳登录页 |
+| 期望结果 | 登录失效只应提示重新登录：不出现任何成功提示，表单保持打开并保留已填内容，清 token 后回登录页 |
+| 根因 | 现象稳定复现，机制待研发确认。已定位相关代码：`src/utils/request.ts` 第 122-124 行 `if (res.code === 400 \|\| res.code === 401) return handleAuthorized()`；`handleAuthorized`（同文件 135-150 行）用 `ElMessageBox.confirm(...).then(...)` 组织流程；`newsInformation/dialog/add-or-edit.vue` 的 `save()` 只有 `.then()` 且内部 `ElMessage.success({onClose: handleClose})`，异常态无 `.catch`、无失败分支 |
+| 用例处理 | `tests/web/test_web_admin_forms.py::test_news_save_token_expired_flow`（PERM-122）用 `page.route` 伪造 `code:401`，断言「登录超时」文案正确、只发 1 次请求、无成功提示、表单不被自动关闭；当前挂 `known_bug("BUG-054")`。修复后 XPASS 需摘标记，并补跑机器上已登录态的清理 |
+| 证据 | 2026-12-26 测试环境诊断输出：`box=True token=<仍在> dialog=False success=[]`（表单已被成功提示的 `onClose` 关闭），失败断言点 `登录失效却提示了保存成功: ['操作成功']` |
+
+---
+
 ## 已修复（测试代码侧）
 
 | 编号 | 说明 |

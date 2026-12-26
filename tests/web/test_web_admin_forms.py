@@ -1270,3 +1270,42 @@ def test_news_save_blocks_duplicate_submit(page: Page) -> None:
         assert row is None, f"模拟失败仍落库: {row}"
     finally:
         page.unroute(NEWS_POST_ROUTE)
+
+
+@allure.epic("管理后台")
+@allure.feature("异常/失败态")
+@allure.title("PERM-122 登录态失效：弹「登录超时」框、不误报成功、清 token")
+@case("PERM-122", module="管理后台关键表单", layer="flow")
+@pytest.mark.known_bug(
+    "BUG-054",
+    reason="业务码 401 时保存请求仍链到 .then()，弹出「操作成功」并自动关闭表单，用户误以为已保存",
+)
+def test_news_save_token_expired_flow(page: Page) -> None:
+    """业务码 400/401 走 `handleAuthorized`：提示重新登录并清 token，不能当保存成功。"""
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻401_{tag}"
+    body = f"AUTOTEST_NEWS_401_BODY_{tag}"
+    intro = f"自动化401简介_{tag}"
+    hits: list[str] = []
+    _mock_news_post(page, lambda: (200, {"code": 401, "msg": "token 已失效", "data": None}, 0), hits)
+    try:
+        dialog = _prepare_news_form(page, title, body, intro)
+        dialog.get_by_role("button", name="确定", exact=True).click()
+
+        box = page.locator(".el-message-box").first
+        expect(box).to_be_visible(timeout=15000)
+        assert "登录状态已失效" in box.inner_text(), f"登录超时提示文案异常: {box.inner_text()}"
+        assert len(hits) == 1, f"保存请求次数异常: {hits}"
+        # 「操作成功」提示只存活 500ms，必须紧跟弹框出现即刻取样。
+        success_texts = page.locator(".el-message--success").all_inner_texts()
+        assert not success_texts, f"登录失效却提示了保存成功: {success_texts}"
+        expect(dialog).to_be_visible(timeout=3000)
+
+        box.get_by_role("button", name="重新登录").click()
+        page.wait_for_function("() => !localStorage.getItem('maToken')", timeout=15000)
+
+        row = db_row(db, "select id from news_info where title=%s", (title,))
+        assert row is None, f"登录失效仍落库: {row}"
+    finally:
+        page.unroute(NEWS_POST_ROUTE)
