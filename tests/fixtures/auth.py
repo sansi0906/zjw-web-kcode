@@ -2,15 +2,77 @@
 """登录态与角色页面 fixtures。"""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 import pytest
+import requests
 from playwright.sync_api import Browser, Page
 
 from config.settings import settings
 from support.atomic_io import save_storage_state
 from tests.fixtures.browser import PLAYWRIGHT_DEVICES, h5_device_kwargs
+
+
+def _state_login_token(path: Path) -> str | None:
+    """读取 storage_state 里的 maToken；不存在返回 None。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for origin in data.get("origins") or []:
+        for item in origin.get("localStorage") or []:
+            if item.get("name") == "maToken" and item.get("value"):
+                return str(item["value"]).strip('"')
+    return None
+
+
+def _token_is_alive(path: Path) -> bool:
+    """用 /sys/user/info 校验 token；同账号再次登录取代会把旧 token 置为 401。"""
+    token = _state_login_token(path)
+    if not token:
+        return False
+    try:
+        resp = requests.get(
+            f"{settings.api_base.rstrip('/')}/sys/user/info",
+            headers={"Authorization": token},
+            timeout=5,
+        )
+        return (resp.json() or {}).get("code") == 0
+    except (requests.RequestException, ValueError):
+        return False
+
+
+def _state_has_login_user(path: Path) -> bool:
+    """storage_state 是否含完整 PC 登录键；只有 maToken 的是登录早期快照，不能复用。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    required = {"maToken", "user", "type"}
+    for origin in data.get("origins") or []:
+        names = {
+            item.get("name")
+            for item in origin.get("localStorage") or []
+            if item.get("value")
+        }
+        if required <= names:
+            return True
+    return False
+
+
+def _wait_pc_login_storage(page: Page, timeout_ms: int = 15000) -> None:
+    """等前端把 user/type 一并写入 localStorage，避免只保存到 maToken 的半成品状态。"""
+    page.wait_for_function(
+        """() => {
+            const token = localStorage.getItem('maToken');
+            const user = localStorage.getItem('user');
+            const type = localStorage.getItem('type');
+            return !!token && !!user && type !== null;
+        }""",
+        timeout=timeout_ms,
+    )
 
 
 def _worker_suffix() -> str:
@@ -56,6 +118,7 @@ def auth_state_pc(browser: Browser, request: pytest.FixtureRequest) -> Path:
         page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
         page.wait_for_selector(".user-card", timeout=20000)
         login(page, account=settings.test_account, code=settings.test_password)
+        _wait_pc_login_storage(page)
         save_storage_state(page.context, AUTH_STATE_PC)
     finally:
         page.close()
@@ -123,8 +186,8 @@ def h5_logged_in_page(browser: Browser, auth_state_h5: Path, request: pytest.Fix
 
 @pytest.fixture(scope="session")
 def role_auth_state(browser: Browser, request: pytest.FixtureRequest):
-    """返回 get(role)->state 路径：每个角色整个 run 只登录一次。"""
-    from support.login import is_logged_in, login, role_account
+    """返回 get(role)->state 路径：token 有效时复用，被同账号重登挤掉后自动重登。"""
+    from support.login import login, role_account
 
     if settings.readonly:
         pytest.skip("只读模式跳过角色登录态 fixture（避免登录写会话）")
@@ -132,27 +195,13 @@ def role_auth_state(browser: Browser, request: pytest.FixtureRequest):
     vp_w = request.config.getoption("--viewport-width") or settings.viewport_width
     vp_h = request.config.getoption("--viewport-height") or settings.viewport_height
 
-    cache: dict[str, Path] = {}
-
     def _get(role: str) -> Path:
-        if role in cache:
-            return cache[role]
         path = Path(f"reports/.auth_{role}{_worker_suffix()}.json")
         path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            probe = browser.new_context(
-                viewport={"width": vp_w, "height": vp_h},
-                storage_state=str(path),
-            )
-            try:
-                p = probe.new_page()
-                p.goto(settings.base_url, wait_until="domcontentloaded", timeout=30000)
-                p.wait_for_selector(".user-card", timeout=10000)
-                if is_logged_in(p):
-                    cache[role] = path
-                    return path
-            finally:
-                probe.close()
+        # 同账号被接口用例重新登录后，旧 token 会失效；每次取用都要复核 token 真值，
+        # 不能只依赖 session 缓存或 localStorage 里的「退出登录」文案。
+        if path.exists() and _state_has_login_user(path) and _token_is_alive(path):
+            return path
         page = browser.new_page(viewport={"width": vp_w, "height": vp_h})
         try:
             try:
@@ -162,10 +211,10 @@ def role_auth_state(browser: Browser, request: pytest.FixtureRequest):
             page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
             page.wait_for_selector(".user-card", timeout=20000)
             login(page, account=account)
+            _wait_pc_login_storage(page)
             save_storage_state(page.context, path)
         finally:
             page.close()
-        cache[role] = path
         return path
 
     return _get
