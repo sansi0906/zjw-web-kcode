@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 import time
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import allure
 import pytest
@@ -50,6 +50,7 @@ pytestmark = [
 MANAGER = f"{settings.base_url.rstrip('/')}/zjw-manager-web"
 PROJECT_ROUTE = "projectRelease/projectInformationRelease/index"
 DEMAND_ROUTE = "requirementRelease/requirementReleaseList/index"
+NEWS_ROUTE = "operationService/newsInformation/index"
 
 FIXED_ENTERPRISE_USER_ID = 179696081578156004
 ASS_ID = 179696095229104807
@@ -141,6 +142,15 @@ def _select_first_tag(dialog) -> None:
     checkbox = item.locator(".el-checkbox").first
     expect(checkbox).to_be_visible(timeout=10000)
     checkbox.click()
+
+
+def _set_switch(dialog, label: str, on: bool = True) -> None:
+    item = _form_item(dialog, label)
+    switch = item.locator(".el-switch").first
+    expect(switch).to_be_visible(timeout=10000)
+    checked = "is-checked" in (switch.get_attribute("class") or "")
+    if checked != on:
+        switch.click()
 
 
 def _open_manager(page: Page, route: str) -> None:
@@ -803,3 +813,117 @@ def test_enterprise_profile_review_admin(
         timeout=45000,
     )
     expect(operator_page.get_by_text(name, exact=True).first).to_be_visible(timeout=25000)
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-114 新闻资讯：后台新增/编辑 -> 接口 -> 数据库 -> 官网详情")
+@case("PERM-114", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("POST", "/news")
+@pytest.mark.endpoint("PUT", "/news/{id}")
+def test_news_form_to_public_detail(page: Page) -> None:
+    """新闻资讯从后台表单到官网详情的最短真实链路。
+
+    断言四层：表单提交体、数据库落库、官网详情渲染、再次编辑后的二次消费。
+    只创建 AUTOTEST 标题的临时新闻，结束时按标题硬删除。
+    """
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻_{tag}"
+    edited_title = f"AUTOTEST_新闻改_{tag}"
+    body = f"AUTOTEST_NEWS_BODY_{tag}"
+    intro = f"自动化新闻简介_{tag}"
+    edited_intro = f"自动化新闻简介改_{tag}"
+    news_id: int | None = None
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=settings.account_super_admin)
+
+        _open_manager(page, NEWS_ROUTE)
+        page.get_by_role("button", name="新增新闻", exact=True).click()
+        dialog = _dialog(page)
+        _select_option(page, dialog, "分类", "政策资讯")
+        dialog.locator('input[placeholder="请输入新闻标题"]').fill(title)
+        _fill_textarea(dialog, "简介", intro)
+        _set_switch(dialog, "启用状态", on=True)
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(body)
+
+        response, payload = _submit_form(page, dialog, "/news", method="POST")
+        sent = response.request.post_data_json
+        assert sent["title"] == title, sent
+        assert sent["introduction"] == intro, sent
+        assert sent["type"] == "policy_information", sent
+        assert sent["coverImg"], f"默认封面未提交: {sent}"
+        assert body in unquote(sent["newsContent"]), sent["newsContent"]
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,title,introduction,news_content,enabled_status,top_status,type,cover_img "
+            "from news_info where title=%s",
+            (title,),
+            lambda r: r["introduction"] == intro,
+        )
+        news_id = int(created["id"])
+        assert created["type"] == "policy_information", created
+        assert created["enabled_status"] == 1 and created["top_status"] == 0, created
+        assert created["cover_img"], created
+        assert body in unquote(created["news_content"]), created
+
+        page.goto(
+            absolute_url(f"/industryNews/detail/{news_id}"),
+            wait_until="domcontentloaded",
+            timeout=45000,
+        )
+        expect(page.locator(".industry-news-details")).to_be_visible(timeout=30000)
+        expect(page.get_by_text(title, exact=True).first).to_be_visible(timeout=20000)
+        expect(page.locator(".industry-news-content")).to_contain_text(body, timeout=20000)
+
+        _open_manager(page, NEWS_ROUTE)
+        search = page.locator('input[placeholder="请输入新闻标题"]').first
+        expect(search).to_be_visible(timeout=15000)
+        search.fill(title)
+        page.get_by_role("button", name="查询", exact=True).click()
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+        expect(row).to_be_visible(timeout=20000)
+        row.get_by_role("button", name="编辑", exact=True).click()
+        dialog = _dialog(page)
+        dialog.locator('input[placeholder="请输入新闻标题"]').fill(edited_title)
+        _fill_textarea(dialog, "简介", edited_intro)
+        _set_switch(dialog, "启用状态", on=True)
+
+        response, payload = _submit_form(page, dialog, f"/news/{news_id}", method="PUT")
+        sent = response.request.post_data_json
+        assert sent["title"] == edited_title, sent
+        assert sent["introduction"] == edited_intro, sent
+        assert sent["type"] == "policy_information", sent
+        assert sent["coverImg"] == created["cover_img"], sent
+        assert sent["enabledStatus"] == 1 and sent["topStatus"] == 0, sent
+        assert body in unquote(sent["newsContent"]), sent["newsContent"]
+
+        updated = _wait_db_row(
+            db,
+            "select title,introduction,news_content from news_info where id=%s",
+            (news_id,),
+            lambda r: r["title"] == edited_title,
+        )
+        assert updated["introduction"] == edited_intro, updated
+        assert body in unquote(updated["news_content"]), updated
+
+        page.goto(
+            absolute_url(f"/industryNews/detail/{news_id}"),
+            wait_until="domcontentloaded",
+            timeout=45000,
+        )
+        expect(page.locator(".industry-news-details")).to_be_visible(timeout=30000)
+        expect(page.get_by_text(edited_title, exact=True).first).to_be_visible(timeout=20000)
+        expect(page.locator(".industry-news-content")).to_contain_text(body, timeout=20000)
+    finally:
+        with db.cursor() as cur:
+            cur.execute(
+                "delete from news_info where title in (%s, %s)",
+                (title, edited_title),
+            )
+        db.close()

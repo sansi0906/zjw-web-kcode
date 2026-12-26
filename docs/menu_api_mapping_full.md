@@ -49,7 +49,7 @@
 |---|---|---|
 | `PUT /demand-release/republish/{id}` | 平台角色 `platform` 已绑定 `requirementRelease:requirementReleaseList:index:takeUp`；平台菜单也显示“上架” | 平台账号调用返回 403“没有权限, 禁止访问”；同一账号下架 `takeDown` 正常；超管调用可成功 |
 
-这不是“菜单没绑角色”，而是**菜单权限与实际鉴权结果不一致**：同一个 `takeUp` 权限已经出现在 `sys_role_menu`，接口却拒绝。服务层状态机也正常（需求已处于 `off_shelf`），因此问题在权限/鉴权链路，需后端继续定位。
+这不是“菜单没绑角色”，也不是服务层状态机问题：平台角色（role_id `2328507242854621184`）对“需求上架”菜单（menu_id `2329854215373332480`，authority `requirementRelease:requirementReleaseList:index:takeUp`）的 `sys_role_menu.deleted` 为 `1`，授权数据被逻辑删除，但平台后台菜单仍显示“上架”。同一角色对供应/设备/材料的 takeUp 均存在 `deleted=0` 的有效绑定，所以只有需求重发 403；超管走 `super_admin` 兜底，不受影响。修复应在授权数据侧把该行恢复为 `deleted=0`，不需要改接口鉴权代码。
 
 已固化为回归：
 
@@ -105,6 +105,20 @@
 
 如果后续产品确认 `sys/post` 整块下线、`trade-lead` 详情不做，再把它们写入 `config/unreachable_endpoints.yaml`，并同步调整分子分母；在确认之前保持现状。
 
+### 6.1 有效未命中的 17 个端点
+
+| 分组 | 端点 | 处置 |
+|---|---|---|
+| 缓存 DELETE（3） | `/monitor/cache/delCacheAll`、`delCacheKey/{x}`、`delCacheKeys/{x}` | 按用户约束不测，避免清空共享缓存；只保留只读验证 |
+| OCR（1） | `POST /ocr/lic` | 按用户约束不碰 OCR |
+| 敏感词（6） | `/sys/sensitive` 的 GET/POST/PUT/DELETE、`PUT .../enable/{x}`、`POST .../import` | 全接口实测 `HTTP 200 + code=500101`，BUG-039 阻塞；已有 `known_bug("BUG-039")` 断言“正确行为可用”，修复前不能做正常写生命周期 |
+| 在线用户（1） | `DELETE /monitor/user/{x}` | 强制踢出，会删 Redis token 与 `sys_user_token`；可选方案是用临时协会账号登录后踢临时 token，属于安全但未纳入本轮的写链路 |
+| 根路径（1） | `GET /` | 服务入口，不是业务接口 |
+| 内部透传（3） | `GET /easyTrans/proxy/{x}/findById/{x}`、`POST .../find-by-field`、`POST .../findByIds` | 内部数据透传，非页面入口 |
+| 外部/公开（2） | `GET /gw/sms/code/{x}/{x}`、`POST /gw/weixin/pub/signature/get` | 短信/微信签名，前端另有入口，未确认可安全消耗 |
+
+新增的新闻链路（`POST /news`、`PUT /news/{id}`、`PUT /news/top|enable/{id}/{oper}`、`DELETE /news/{id}`）在静态基线上原本已被识别，因此不改变 490/507 的计数；本轮补的是“后台表单 → 请求体 → 数据库 → 官网详情 → 二次编辑”的语义与真实消费，而不是刷端点数量。
+
 ## 7. 下一步
 
 1. `sys/post` 5 个端点和 `trade-lead` 详情已补最小复现：岗位管理 403（BUG-048）、列表进详情 403（BUG-016）；分别见 API-193/194 和 BUG-016。
@@ -112,5 +126,6 @@
 3. 确认 `gw/ai-tool` 两个公开接口是否仍在使用；不用则登记遗留。
 4. 缓存只读已验证 `info`、按 token 前缀查 Key、按 token Key 读值；3 个 DELETE 按风险不测，`getCacheKeys` 全库扫描主动跳过。
 5. 全量菜单页面组件已核对存在；后续新增菜单继续按“菜单→组件→API 模块→后端权限”四段校验，不再按接口名猜。
-6. `demand-release/republish` 的平台角色 403 已按 BUG-049 登记；修复后 API-205 会从 xfail 转为 XPASS，届时摘掉 `known_bug` 标记即可。
-7. 管理后台 UI 已补 4 个角色 × 核心菜单冒烟（PERM-101~104），先兜住登录、路由、首屏渲染和 `/api/` 5xx；后续新增页面按同一模式追加路由即可。
+6. `demand-release/republish` 的平台角色 403 已按 BUG-049 定位到 `sys_role_menu.deleted=1`；恢复该授权行后 API-205 会从 xfail 转为 XPASS，届时摘掉 `known_bug` 标记即可。
+7. 管理后台 UI 已补 4 个角色 × 核心菜单冒烟（PERM-101~104），并扩展到项目/需求/企业/供应写链路与新闻资讯（PERM-105~114）；后续新增页面按同一模式追加路由和四层断言。
+8. 新闻资讯写生命周期已由 API-216 固化：新增、修改、置顶/取消、禁用/启用、删除，并用公开列表验证启停消费。
