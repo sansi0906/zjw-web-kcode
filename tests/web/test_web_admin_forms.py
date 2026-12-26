@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Any
@@ -23,6 +24,7 @@ from urllib.parse import unquote, urlparse
 import allure
 import pytest
 from playwright.sync_api import Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from config.settings import settings
 from support.case_ids import case
@@ -1116,3 +1118,155 @@ def test_news_form_required_and_length_guards(page: Page) -> None:
         dialog.get_by_role("button", name="关闭页面", exact=True).click()
     finally:
         page.remove_listener("request", _collect_post)
+
+
+# ---------------------------------------------------------------------------
+# 管理后台异常/失败态：拦截保存请求，验证前端提示、表单状态与二次提交防护。
+# 全部用 page.route 伪造响应，不写库；结束时再核对库内确无该标题。
+# ---------------------------------------------------------------------------
+
+NEWS_POST_ROUTE = re.compile(r"/news(\?.*)?$")
+
+
+def _prepare_news_form(page: Page, title: str, body: str, intro: str):
+    """登录超管 -> 新闻列表 -> 新增弹窗，填到可直接提交的合法状态。"""
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+    page.wait_for_selector(".user-card", timeout=20000)
+    login(page, account=settings.account_super_admin)
+    _open_manager(page, NEWS_ROUTE)
+    page.get_by_role("button", name="新增新闻", exact=True).click()
+    dialog = _dialog(page)
+    _select_option(page, dialog, "分类", "政策资讯")
+    dialog.locator('input[placeholder="请输入新闻标题"]').fill(title)
+    _fill_textarea(dialog, "简介", intro)
+    _set_switch(dialog, "启用状态", on=True)
+    editor = dialog.locator('[contenteditable="true"]').first
+    editor.click()
+    page.keyboard.type(body)
+    return dialog
+
+
+def _mock_news_post(page: Page, reply, counter: list[str]):
+    """把 POST /news 换成固定响应；reply 为可调用对象，返回 (status, body, delay_ms)。"""
+
+    def _handle(route) -> None:
+        request = route.request
+        if request.method != "POST":
+            route.continue_()
+            return
+        counter.append(request.url)
+        status, body, delay = reply()
+        if delay:
+            time.sleep(delay / 1000)
+        if status == 200:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(body, ensure_ascii=False),
+            )
+        else:
+            route.fulfill(status=status, content_type="text/plain", body="AUTOTEST_MOCK_5XX")
+
+    page.route(NEWS_POST_ROUTE, _handle)
+
+
+@allure.epic("管理后台")
+@allure.feature("异常/失败态")
+@allure.title("PERM-119 新闻保存：业务错误码弹错提示，弹窗保留且不落库")
+@case("PERM-119", module="管理后台关键表单", layer="flow")
+def test_news_save_business_error_keeps_form(page: Page) -> None:
+    """后端返回非 0 业务码时，前端必须给出错误提示，且不能当成功处理。"""
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻异常_{tag}"
+    body = f"AUTOTEST_NEWS_ERR_BODY_{tag}"
+    intro = f"自动化异常简介_{tag}"
+    mock_msg = f"AUTOTEST_模拟业务异常_{tag}"
+    hits: list[str] = []
+    _mock_news_post(
+        page,
+        lambda: (200, {"code": 500101, "msg": mock_msg, "data": None}, 0),
+        hits,
+    )
+    try:
+        dialog = _prepare_news_form(page, title, body, intro)
+        dialog.get_by_role("button", name="确定", exact=True).click()
+
+        error = page.locator(".el-message--error").first
+        expect(error).to_be_visible(timeout=15000)
+        assert mock_msg in error.inner_text(), f"错误提示未透出后端 msg: {error.inner_text()}"
+        assert page.locator(".el-message--success").count() == 0, "业务失败却提示了成功"
+        expect(dialog).to_be_visible(timeout=5000)
+        assert len(hits) == 1, f"保存请求次数异常: {hits}"
+
+        row = db_row(db, "select id from news_info where title=%s", (title,))
+        assert row is None, f"业务失败仍落库: {row}"
+    finally:
+        page.unroute(NEWS_POST_ROUTE)
+
+
+@allure.epic("管理后台")
+@allure.feature("异常/失败态")
+@allure.title("PERM-120 新闻保存：接口 5xx 时应有失败提示，不能静默")
+@case("PERM-120", module="管理后台关键表单", layer="flow")
+@pytest.mark.known_bug("BUG-052", reason="后台保存接口 5xx 时 axios 错误分支只 reject，无任何用户可见提示")
+def test_news_save_http_5xx_is_not_silent(page: Page) -> None:
+    """`utils/request.ts` 的 error 分支只 close loading 并 reject，调用方也没有 catch。"""
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻5xx_{tag}"
+    body = f"AUTOTEST_NEWS_5XX_BODY_{tag}"
+    intro = f"自动化5xx简介_{tag}"
+    hits: list[str] = []
+    _mock_news_post(page, lambda: (500, {}, 0), hits)
+    try:
+        dialog = _prepare_news_form(page, title, body, intro)
+        dialog.get_by_role("button", name="确定", exact=True).click()
+        page.wait_for_timeout(2500)
+
+        assert len(hits) == 1, f"保存请求次数异常: {hits}"
+        toasts = page.locator(".el-message").count()
+        assert toasts >= 1, "接口 5xx 后页面没有任何提示（静默失败）"
+        expect(dialog).to_be_visible(timeout=5000)
+        row = db_row(db, "select id from news_info where title=%s", (title,))
+        assert row is None, f"5xx 仍落库: {row}"
+    finally:
+        page.unroute(NEWS_POST_ROUTE)
+
+
+@allure.epic("管理后台")
+@allure.feature("异常/失败态")
+@allure.title("PERM-121 新闻保存：请求进行中应阻断二次提交")
+@case("PERM-121", module="管理后台关键表单", layer="flow")
+@pytest.mark.known_bug(
+    "BUG-053",
+    reason="request.ts 重复提交判定 interval=0 恒不成立，loading 遮罩又在弹窗之下，请求中可重复提交",
+)
+def test_news_save_blocks_duplicate_submit(page: Page) -> None:
+    """`request.ts` 每次请求挂 lock loading，但间隔判定 interval=0 实为失效；
+    遮罩 z-index 低于 el-dialog，按钮仍可点，同一表单会连发两次 POST。"""
+    db = connect_db()
+    tag = _tag()
+    title = f"AUTOTEST_新闻重复_{tag}"
+    body = f"AUTOTEST_NEWS_DUP_BODY_{tag}"
+    intro = f"自动化重复简介_{tag}"
+    hits: list[str] = []
+    _mock_news_post(page, lambda: (200, {"code": 500101, "msg": f"AUTOTEST_模拟慢失败_{tag}"}, 1500), hits)
+    try:
+        dialog = _prepare_news_form(page, title, body, intro)
+        submit = dialog.get_by_role("button", name="确定", exact=True)
+        submit.click()
+        expect(page.locator(".el-loading-mask").first).to_be_visible(timeout=5000)
+        blocked = False
+        try:
+            submit.click(timeout=1500)
+        except PlaywrightTimeoutError:
+            blocked = True
+        page.wait_for_timeout(2500)
+
+        assert len(hits) == 1, f"请求进行中仍发出 {len(hits)} 次提交"
+        assert blocked, "遮罩存在时按钮仍可点击，未阻断二次提交"
+        row = db_row(db, "select id from news_info where title=%s", (title,))
+        assert row is None, f"模拟失败仍落库: {row}"
+    finally:
+        page.unroute(NEWS_POST_ROUTE)

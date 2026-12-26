@@ -188,6 +188,36 @@
 
 ---
 
+## BUG-052 管理后台保存接口 5xx / 网络异常时无任何用户可见提示
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 严重（静默失败，用户无法判断是否保存成功，易重复提交） |
+| 影响范围 | 管理后台全部写操作（统一走 `src/utils/request.ts` 的 axios 实例），如新闻资讯新增/编辑、配置类新增、供应发布等 |
+| 复现步骤 | 平台/超管登录管理后台 → 新闻资讯 → 新增新闻填合法内容 → 保存请求返回 HTTP 500（或断网/超时） |
+| 实际结果 | loading 关闭，页面无任何提示；弹窗保持打开，按钮恢复可点，用户不知道保存失败 |
+| 期望结果 | 应提示“保存失败，请稍后重试”等可读错误，并保留已填内容 |
+| 根因 | `request.ts` 响应拦截器只在业务码非 0 时 `ElMessage.error(res.msg)`；axios `error` 分支（HTTP 5xx、超时、断网）仅 `ElLoading.service(...).close()` 后 `Promise.reject(error)`，没有 `ElMessage.error`。业务调用方（如 `newsInformation/dialog/add-or-edit.vue` 的 `save()`）只有 `.then()` 没有 `.catch()` |
+| 用例处理 | `tests/web/test_web_admin_forms.py::test_news_save_http_5xx_is_not_silent`（PERM-120）用 `page.route` 伪造 500，断言出现提示且不落库；当前挂 `known_bug("BUG-052")`。业务错误码路径由 PERM-119 正向覆盖（已有提示） |
+| 证据 | 2026-12-26 测试环境，`--runxfail` 实跑失败点为 `assert 0 >= 1`（`.el-message` 计数 0），确认全程无 toast；库内无该标题记录 |
+
+---
+
+## BUG-053 管理后台请求进行中可重复提交，防重复提交逻辑失效
+
+| 项 | 内容 |
+|---|---|
+| 严重级别 | 一般（会产生重复业务数据，取决于接口是否幂等） |
+| 影响范围 | 管理后台所有可提交表单与操作按钮（统一 `request.ts` 防重 + `ElLoading` 遮罩） |
+| 复现步骤 | 新闻资讯 → 新增新闻填合法内容 → 保存接口响应延迟 1.5s → 请求未返回时再次点击“确定” |
+| 实际结果 | 第二次点击生效，浏览器先后发出 2 次相同 `POST /news`（仅 `t` 时间戳不同），即请求进行中可重复提交 |
+| 期望结果 | 请求进行中应拦截二次提交：按钮置 loading/禁用，或全局遮罩真正挡住点击，只发 1 次请求 |
+| 根因 | ① `request.ts` 第 76 行 `const interval = 0`，第 78 行判定 `requestObj.time - s_time < interval` 恒为 false，重复提交拦截是死代码；② `ElLoading.service({lock:true})` 遮罩 z-index 低于 `el-dialog`（2000+），弹窗内按钮仍可点，遮罩兜不住；③ 表单 `save()` 未给按钮加 loading/disabled |
+| 用例处理 | `tests/web/test_web_admin_forms.py::test_news_save_blocks_duplicate_submit`（PERM-121）用 `page.route` 延迟 1.5s 返回，断言请求数应为 1；当前挂 `known_bug("BUG-053")`。用例内已断言遮罩确实出现，失败点只在请求数 |
+| 证据 | 2026-12-26 测试环境实跑：`请求进行中仍发出 2 次提交`，两次 URL `.../api/news?t=1798291507121` 与 `?t=1798291509135`；遮罩可见且第二次点击未被拦截 |
+
+---
+
 ## 已修复（测试代码侧）
 
 | 编号 | 说明 |
