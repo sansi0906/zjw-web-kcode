@@ -1,0 +1,743 @@
+# -*- coding: utf-8 -*-
+"""管理后台关键表单：UI 提交 -> 接口 -> 数据库 -> 官网前台消费。
+
+覆盖四条主链：
+- 项目信息发布：企业后台新增 -> 协会审核 -> 平台发布 -> 官网重点项目列表/详情；
+- 需求发布：企业后台新增 -> 协会审核 -> 平台发布 -> 官网需求列表/详情；
+- 项目驳回编辑重提：企业新增 -> 协会驳回 -> 企业编辑重提 -> 协会/平台通过 -> 官网新标题/新详情；
+- 需求驳回编辑重提：企业新增 -> 协会驳回 -> 企业编辑重提 -> 协会/平台通过 -> 官网新标题/新详情。
+
+约束：
+- 只在内网测试环境执行，只使用 AUTOTEST 临时数据；
+- 数据按标题定位，结束后按主键硬删除，不碰固定企业、协会和已有项目/需求；
+- 断言分四层：表单请求体、接口响应、数据库状态、官网前台渲染。
+"""
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+from urllib.parse import urlparse
+
+import allure
+import pytest
+from playwright.sync_api import Page, expect
+
+from config.settings import settings
+from support.case_ids import case
+from support.login import login
+from support.urls import absolute_url
+from tests.mixed.chain_support import (
+    business_ok,
+    cleanup,
+    cleanup_enterprise_account,
+    connect_db,
+    create_enterprise_account,
+    create_member_ref,
+    create_temp_enterprise,
+    db_row,
+    new_id,
+)
+
+pytestmark = [
+    pytest.mark.web,
+    pytest.mark.interaction,
+    pytest.mark.regression,
+    pytest.mark.serial,
+    pytest.mark.skipif(settings.readonly, reason="只读模式跳过后台表单写链路"),
+]
+
+MANAGER = f"{settings.base_url.rstrip('/')}/zjw-manager-web"
+PROJECT_ROUTE = "projectRelease/projectInformationRelease/index"
+DEMAND_ROUTE = "requirementRelease/requirementReleaseList/index"
+
+FIXED_ENTERPRISE_USER_ID = 179696081578156004
+ASS_ID = 179696095229104807
+ASS_NAME = "固定测试协会-勿动"
+PROJECT_TYPE = "municipal"
+PROJECT_TYPE_NAME = "市政项目"
+PROJECT_TAG = "2333448028414525440"
+DEMAND_TYPE = "people"
+DEMAND_TYPE_NAME = "劳务用工"
+
+
+@pytest.fixture
+def ui_enterprise():
+    """临时企业 + 企业账号 + 固定协会关系，避免改固定企业 17412340004 的归属。"""
+    db = connect_db()
+    enterprise = create_temp_enterprise(db, _tag())
+    user_id = create_enterprise_account(db, enterprise)
+    create_member_ref(db, enterprise["id"], ASS_ID, "member")
+    # 临时账号复制固定企业账号的角色，才能加载后台菜单；只写新账号，不碰固定账号。
+    with db.cursor() as cur:
+        cur.execute(
+            "select role_id from sys_user_role where user_id=%s and deleted=0",
+            (FIXED_ENTERPRISE_USER_ID,),
+        )
+        role_ids = [row[0] for row in cur.fetchall()]
+        for role_id in role_ids:
+            cur.execute(
+                "insert into sys_user_role (id, role_id, user_id, deleted, creator, create_time) "
+                "values (%s, %s, %s, 0, 0, now())",
+                (new_id(), role_id, user_id),
+            )
+    try:
+        yield db, enterprise
+    finally:
+        with db.cursor() as cur:
+            cur.execute(
+                "delete from project_info where enterprise_id=%s "
+                "and project_title like 'AUTOTEST_%%'",
+                (enterprise["id"],),
+            )
+            cur.execute(
+                "delete from demand_release_info where enterprise_id=%s "
+                "and demand_title like 'AUTOTEST_%%'",
+                (enterprise["id"],),
+            )
+        cleanup_enterprise_account(db, enterprise, user_id)
+        cleanup(db, enterprise_ids=[enterprise["id"]])
+        db.close()
+
+
+
+def _tag() -> str:
+    return f"{int(time.time() * 1000) % 100_000_000:08d}"
+
+
+def _dialog(page: Page):
+    dialog = page.locator(".el-dialog:visible").first
+    expect(dialog).to_be_visible(timeout=15000)
+    return dialog
+
+
+def _form_item(dialog, label: str, index: int = 0):
+    items = dialog.locator(
+        f'.el-form-item:has(.el-form-item__label:text-is("{label}"))'
+    )
+    expect(items.nth(index)).to_be_visible(timeout=10000)
+    return items.nth(index)
+
+
+def _fill_text(dialog, label: str, value: str, index: int = 0) -> None:
+    _form_item(dialog, label, index).locator("input").first.fill(value)
+
+
+def _fill_textarea(dialog, label: str, value: str) -> None:
+    _form_item(dialog, label).locator("textarea").first.fill(value)
+
+
+def _select_option(page: Page, dialog, label: str, option_text: str, index: int = 0) -> None:
+    item = _form_item(dialog, label, index)
+    item.locator(".el-select").first.click()
+    dropdown = page.locator(".el-select-dropdown:visible").first
+    option = dropdown.locator(".el-select-dropdown__item").filter(has_text=option_text).first
+    expect(option).to_be_visible(timeout=10000)
+    option.click()
+
+
+def _select_first_tag(dialog) -> None:
+    item = _form_item(dialog, "标签")
+    checkbox = item.locator(".el-checkbox").first
+    expect(checkbox).to_be_visible(timeout=10000)
+    checkbox.click()
+
+
+def _open_manager(page: Page, route: str) -> None:
+    page.goto(f"{MANAGER}/#{route}", wait_until="domcontentloaded", timeout=45000)
+    expect(page.locator(".el-table").first).to_be_visible(timeout=30000)
+
+
+def _search_row(page: Page, title: str) -> None:
+    search = page.locator('input[placeholder="请输入关键词"]').first
+    expect(search).to_be_visible(timeout=15000)
+    search.fill(title)
+    page.get_by_role("button", name="查询", exact=True).click()
+    row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+    expect(row).to_be_visible(timeout=20000)
+
+
+def _response_matcher(method: str, path: str):
+    def _match(response) -> bool:
+        actual = urlparse(response.url).path.rstrip("/")
+        return response.request.method == method and actual.endswith(path)
+
+    return _match
+
+
+def _submit_form(page: Page, dialog, path: str, method: str = "POST") -> tuple[Any, dict[str, Any]]:
+    with page.expect_response(_response_matcher(method, path), timeout=30000) as info:
+        dialog.get_by_role("button", name="确定", exact=True).click()
+    response = info.value
+    assert response.status == 200, f"{path} HTTP {response.status}: {response.text()[:500]}"
+    body = response.json()
+    assert business_ok(body), f"{path} 业务失败: {body}"
+    expect(dialog).to_be_hidden(timeout=15000)
+    return response, body
+
+
+def _wait_db_row(db, sql: str, params: tuple, predicate, timeout: int = 15) -> dict:
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        last = db_row(db, sql, params)
+        if last and predicate(last):
+            return last
+        time.sleep(0.3)
+    raise AssertionError(f"数据库状态未达预期: {last}")
+
+
+def _open_public_list(page: Page, path: str, marker: str) -> None:
+    page.goto(absolute_url(path), wait_until="domcontentloaded", timeout=45000)
+    expect(page.locator(marker).first).to_be_visible(timeout=30000)
+
+
+def _submit_audit(
+    page: Page,
+    route: str,
+    title: str,
+    path: str,
+    *,
+    passed: bool = True,
+    remark: str = "",
+) -> None:
+    _open_manager(page, route)
+    _search_row(page, title)
+    row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+    row.get_by_role("button", name="审核", exact=True).click()
+    dialog = _dialog(page)
+    expect(dialog.get_by_text("审核结果", exact=True)).to_be_visible(timeout=10000)
+    if not passed:
+        dialog.get_by_text("不通过", exact=True).click()
+        _fill_textarea(dialog, "审核备注", remark)
+    response, _ = _submit_form(page, dialog, path)
+    sent = response.request.post_data_json
+    assert sent["pass"] is passed, f"审核请求 pass 与操作不一致: {sent}"
+    if not passed:
+        assert sent["reviewRemark"] == remark, f"审核备注未提交: {sent}"
+
+
+def _delete_row(db, table: str, row_id: int, title: str) -> None:
+    row = db_row(db, f"select {table == 'project_info' and 'project_title' or 'demand_title'} as title from {table} where id=%s", (row_id,))
+    if row:
+        assert str(row["title"]).startswith("AUTOTEST_"), f"拒绝清理非 AUTOTEST 数据: {row}"
+    with db.cursor() as cur:
+        cur.execute(f"delete from {table} where id=%s", (row_id,))
+
+
+def _login_enterprise(page: Page, enterprise: dict) -> None:
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+    page.wait_for_selector(".user-card", timeout=20000)
+    login(page, account=enterprise["contact_phone"])
+
+
+def _create_project_ui(page: Page, enterprise: dict, db, title: str, bidding_no: str, detail: str) -> int:
+    _login_enterprise(page, enterprise)
+    _open_manager(page, PROJECT_ROUTE)
+    page.get_by_role("button", name="新增", exact=True).click()
+    dialog = _dialog(page)
+    expect(dialog.get_by_text("项目添加", exact=True)).to_be_visible(timeout=10000)
+
+    _select_option(page, dialog, "分类", PROJECT_TYPE_NAME)
+    _fill_text(dialog, "标题", title)
+    _fill_text(dialog, "招标编号", bidding_no)
+    _fill_text(dialog, "建设单位", "AUTOTEST 建设单位")
+    _fill_text(dialog, "联系人", "AUTOTEST 招标联系人", 0)
+    _fill_text(dialog, "联系人电话", "17400000000", 0)
+    _fill_text(dialog, "招标代理机构", "AUTOTEST 招标代理")
+    _fill_text(dialog, "联系人", "AUTOTEST 代理联系人", 1)
+    _fill_text(dialog, "联系人电话", "17400000000", 1)
+    _fill_text(dialog, "资金来源", "AUTOTEST 资金来源")
+    _fill_text(dialog, "本标段资金", "100")
+    _fill_text(dialog, "建设规模", "100")
+    _select_first_tag(dialog)
+    _fill_textarea(dialog, "公告详情", detail)
+    _select_option(page, dialog, "所属协会", ASS_NAME)
+
+    response, _ = _submit_form(page, dialog, "/project")
+    sent = response.request.post_data_json
+    assert sent["projectTitle"] == title
+    assert sent["projectType"] == PROJECT_TYPE
+    assert sent["biddingNo"] == bidding_no
+    assert str(sent["assId"]) == str(ASS_ID)
+    assert sent["tags"] and str(sent["tags"][0]) == PROJECT_TAG
+    row = _wait_db_row(
+        db,
+        "select id,status,review_status,enterprise_id,ass_id from project_info "
+        "where project_title=%s and deleted=0 order by create_time desc limit 1",
+        (title,),
+        lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "wait_review",
+    )
+    assert str(row["enterprise_id"]) == str(enterprise["id"])
+    assert str(row["ass_id"]) == str(ASS_ID)
+    return int(row["id"])
+
+
+def _create_demand_ui(page: Page, enterprise: dict, db, title: str, detail: str) -> int:
+    _login_enterprise(page, enterprise)
+    _open_manager(page, DEMAND_ROUTE)
+    page.get_by_role("button", name="新增", exact=True).click()
+    dialog = _dialog(page)
+    expect(dialog.get_by_text("需求添加", exact=True)).to_be_visible(timeout=10000)
+
+    _select_option(page, dialog, "分类", DEMAND_TYPE_NAME)
+    _fill_text(dialog, "标题", title)
+    _fill_text(dialog, "预算金额", "10000")
+    _fill_text(dialog, "联系人", "AUTOTEST 需求联系人")
+    _fill_text(dialog, "联系人电话", "17400000000")
+    _fill_textarea(dialog, "需求详情", detail)
+    _select_option(page, dialog, "所属协会", ASS_NAME)
+
+    response, _ = _submit_form(page, dialog, "/demand-release")
+    sent = response.request.post_data_json
+    assert sent["demandTitle"] == title
+    assert sent["demandType"] == DEMAND_TYPE
+    assert str(sent["budgetAmount"]) == "10000"
+    assert str(sent["assId"]) == str(ASS_ID)
+    row = _wait_db_row(
+        db,
+        "select id,status,review_status,enterprise_id,ass_id from demand_release_info "
+        "where demand_title=%s and deleted=0 order by create_time desc limit 1",
+        (title,),
+        lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "wait_review",
+    )
+    assert str(row["enterprise_id"]) == str(enterprise["id"])
+    assert str(row["ass_id"]) == str(ASS_ID)
+    return int(row["id"])
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-105 项目发布表单：企业新增 -> 协会/平台审核 -> 数据库 -> 官网重点项目")
+@case("PERM-105", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("POST", "/project")
+@pytest.mark.endpoint("POST", "/project/review")
+def test_project_form_to_public(
+    ui_enterprise,
+    association_page: Page,
+    operator_page: Page,
+    page: Page,
+) -> None:
+    db, enterprise = ui_enterprise
+    enterprise_id = enterprise["id"]
+    tag = _tag()
+    title = f"AUTOTEST_后台项目_{tag}"
+    bidding_no = f"AUTOTEST-UI-BID-{tag}"
+    row_id: int | None = None
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=enterprise["contact_phone"])
+        _open_manager(page, PROJECT_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("项目添加", exact=True)).to_be_visible(timeout=10000)
+
+        _select_option(page, dialog, "分类", PROJECT_TYPE_NAME)
+        _fill_text(dialog, "标题", title)
+        _fill_text(dialog, "招标编号", bidding_no)
+        _fill_text(dialog, "建设单位", "AUTOTEST 建设单位")
+        _fill_text(dialog, "联系人", "AUTOTEST 招标联系人", 0)
+        _fill_text(dialog, "联系人电话", "17400000000", 0)
+        _fill_text(dialog, "招标代理机构", "AUTOTEST 招标代理")
+        _fill_text(dialog, "联系人", "AUTOTEST 代理联系人", 1)
+        _fill_text(dialog, "联系人电话", "17400000000", 1)
+        _fill_text(dialog, "资金来源", "AUTOTEST 资金来源")
+        _fill_text(dialog, "本标段资金", "100")
+        _fill_text(dialog, "建设规模", "100")
+        _select_first_tag(dialog)
+        _fill_textarea(dialog, "公告详情", "AUTOTEST 后台项目详情")
+        _select_option(page, dialog, "所属协会", ASS_NAME)
+
+        submit = dialog.get_by_role("button", name="确定", exact=True)
+        with page.expect_response(
+            _response_matcher("POST", "/project"), timeout=30000
+        ) as info:
+            submit.click()
+        response = info.value
+        assert response.status == 200, f"项目保存 HTTP {response.status}"
+        body = response.json()
+        assert business_ok(body), f"项目保存失败: {body}"
+        sent = response.request.post_data_json
+        assert sent["projectTitle"] == title
+        assert sent["projectType"] == PROJECT_TYPE
+        assert sent["biddingNo"] == bidding_no
+        assert str(sent["assId"]) == str(ASS_ID)
+        assert sent["tags"] and str(sent["tags"][0]) == PROJECT_TAG
+
+        row_id = _wait_db_row(
+            db,
+            "select id,status,review_status,enterprise_id,ass_id,project_title,bidding_no "
+            "from project_info where project_title=%s and deleted=0 order by create_time desc limit 1",
+            (title,),
+            lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "wait_review",
+        )["id"]
+        saved = db_row(
+            db,
+            "select status,review_status,enterprise_id,ass_id,project_title,bidding_no,"
+            "bidding_phone,build_enterprise from project_info where id=%s",
+            (row_id,),
+        )
+        assert saved["project_title"] == title and saved["bidding_no"] == bidding_no
+        assert str(saved["enterprise_id"]) == str(enterprise_id)
+        assert str(saved["ass_id"]) == str(ASS_ID)
+        assert saved["bidding_phone"] == "17400000000"
+
+        _submit_audit(association_page, PROJECT_ROUTE, title, "/project/review")
+        _wait_db_row(
+            db,
+            "select status,review_status from project_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "review_pass",
+        )
+
+        _submit_audit(operator_page, PROJECT_ROUTE, title, "/project/review")
+        released = _wait_db_row(
+            db,
+            "select status,review_status,publish_time from project_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "release" and str(r["review_status"]) == "review_pass",
+        )
+        assert released["publish_time"], f"项目发布后 publish_time 为空: {released}"
+
+        _open_public_list(page, "/keyProject", ".key-project-page")
+        page.get_by_text("市政项目", exact=True).click()
+        expect(page.get_by_text(title, exact=True).first).to_be_visible(timeout=20000)
+        with page.expect_popup() as popup_info:
+            page.get_by_text(title, exact=True).first.click()
+        detail = popup_info.value
+        detail.wait_for_load_state("domcontentloaded", timeout=30000)
+        assert re.search(r"/keyProject/detail/[^/]+", detail.url), f"项目详情跳转异常: {detail.url}"
+        expect(detail.get_by_text(title, exact=True).first).to_be_visible(timeout=20000)
+        expect(detail.get_by_text("AUTOTEST 后台项目详情", exact=True)).to_be_visible(timeout=10000)
+        detail.close()
+    finally:
+        if row_id is None:
+            row = db_row(
+                db,
+                "select id from project_info where project_title=%s and deleted=0 "
+                "order by create_time desc limit 1",
+                (title,),
+            )
+            row_id = row["id"] if row else None
+        if row_id:
+            _delete_row(db, "project_info", row_id, title)
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-106 需求发布表单：企业新增 -> 协会/平台审核 -> 数据库 -> 官网需求")
+@case("PERM-106", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("POST", "/demand-release")
+@pytest.mark.endpoint("POST", "/demand-release/review")
+def test_demand_form_to_public(
+    ui_enterprise,
+    association_page: Page,
+    operator_page: Page,
+    page: Page,
+) -> None:
+    db, enterprise = ui_enterprise
+    enterprise_id = enterprise["id"]
+    tag = _tag()
+    title = f"AUTOTEST_后台需求_{tag}"
+    row_id: int | None = None
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=enterprise["contact_phone"])
+        _open_manager(page, DEMAND_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("需求添加", exact=True)).to_be_visible(timeout=10000)
+
+        _select_option(page, dialog, "分类", DEMAND_TYPE_NAME)
+        _fill_text(dialog, "标题", title)
+        _fill_text(dialog, "预算金额", "10000")
+        _fill_text(dialog, "联系人", "AUTOTEST 需求联系人")
+        _fill_text(dialog, "联系人电话", "17400000000")
+        _fill_textarea(dialog, "需求详情", "AUTOTEST 后台需求详情")
+        _select_option(page, dialog, "所属协会", ASS_NAME)
+
+        submit = dialog.get_by_role("button", name="确定", exact=True)
+        with page.expect_response(
+            _response_matcher("POST", "/demand-release"), timeout=30000
+        ) as info:
+            submit.click()
+        response = info.value
+        assert response.status == 200, f"需求保存 HTTP {response.status}"
+        body = response.json()
+        assert business_ok(body), f"需求保存失败: {body}"
+        sent = response.request.post_data_json
+        assert sent["demandTitle"] == title
+        assert sent["demandType"] == DEMAND_TYPE
+        assert str(sent["budgetAmount"]) == "10000"
+        assert str(sent["assId"]) == str(ASS_ID)
+
+        row_id = _wait_db_row(
+            db,
+            "select id,status,review_status,demand_title from demand_release_info "
+            "where demand_title=%s and deleted=0 order by create_time desc limit 1",
+            (title,),
+            lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "wait_review",
+        )["id"]
+        saved = db_row(
+            db,
+            "select status,review_status,enterprise_id,ass_id,demand_title,demand_type,"
+            "budget_amount,contact_name,contact_phone,demand_detail from demand_release_info where id=%s",
+            (row_id,),
+        )
+        assert saved["demand_title"] == title and saved["demand_type"] == DEMAND_TYPE
+        assert str(saved["enterprise_id"]) == str(enterprise_id)
+        assert str(saved["ass_id"]) == str(ASS_ID)
+        assert str(saved["budget_amount"]) == "10000"
+        assert saved["contact_phone"] == "17400000000"
+
+        _submit_audit(association_page, DEMAND_ROUTE, title, "/demand-release/review")
+        _wait_db_row(
+            db,
+            "select status,review_status from demand_release_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "wait_audit" and str(r["review_status"]) == "review_pass",
+        )
+
+        _submit_audit(operator_page, DEMAND_ROUTE, title, "/demand-release/review")
+        released = _wait_db_row(
+            db,
+            "select status,review_status,publish_time from demand_release_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "release" and str(r["review_status"]) == "review_pass",
+        )
+        assert released["publish_time"], f"需求发布后 publish_time 为空: {released}"
+
+        _open_public_list(page, f"/demandPage?type={DEMAND_TYPE}", ".project-page")
+        expect(page.get_by_text(title, exact=True).first).to_be_visible(timeout=20000)
+        with page.expect_popup() as popup_info:
+            page.get_by_text(title, exact=True).first.click()
+        detail = popup_info.value
+        detail.wait_for_load_state("domcontentloaded", timeout=30000)
+        assert re.search(r"/demandPage/detail/[^/]+", detail.url), f"需求详情跳转异常: {detail.url}"
+        expect(detail.get_by_text(title, exact=True).first).to_be_visible(timeout=20000)
+        expect(detail.get_by_text("AUTOTEST 后台需求详情", exact=True)).to_be_visible(timeout=10000)
+        expect(detail.get_by_text("10000元", exact=True)).to_be_visible(timeout=10000)
+        detail.close()
+    finally:
+        if row_id is None:
+            row = db_row(
+                db,
+                "select id from demand_release_info where demand_title=%s and deleted=0 "
+                "order by create_time desc limit 1",
+                (title,),
+            )
+            row_id = row["id"] if row else None
+        if row_id:
+            _delete_row(db, "demand_release_info", row_id, title)
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-107 项目驳回后编辑重提：协会驳回 -> 企业编辑 -> 两段审核 -> 官网新内容")
+@case("PERM-107", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("POST", "/project")
+@pytest.mark.endpoint("PUT", "/project/{id}")
+@pytest.mark.endpoint("POST", "/project/review")
+def test_project_reject_edit_resubmit(
+    ui_enterprise,
+    association_page: Page,
+    operator_page: Page,
+    page: Page,
+) -> None:
+    db, enterprise = ui_enterprise
+    tag = _tag()
+    title = f"AUTOTEST_后台项目驳回_{tag}"
+    edited_title = f"AUTOTEST_后台项目重提_{tag}"
+    edited_detail = f"AUTOTEST 驳回后修改详情 {tag}"
+    row_id: int | None = None
+    try:
+        row_id = _create_project_ui(
+            page, enterprise, db, title, f"AUTOTEST-UI-BID-{tag}", "AUTOTEST 驳回前详情"
+        )
+
+        remark = f"AUTOTEST 驳回原因 {tag}"
+        _submit_audit(
+            association_page,
+            PROJECT_ROUTE,
+            title,
+            "/project/review",
+            passed=False,
+            remark=remark,
+        )
+        rejected = _wait_db_row(
+            db,
+            "select status,review_status,review_remark,publish_time from project_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "reject" and str(r["review_status"]) == "review_not_pass",
+        )
+        assert rejected["review_remark"] == remark
+        assert rejected["publish_time"] is None
+
+        _open_public_list(page, "/keyProject", ".key-project-page")
+        page.get_by_text("市政项目", exact=True).click()
+        page.wait_for_load_state("networkidle", timeout=30000)
+        expect(page.get_by_text(title, exact=True)).to_have_count(0, timeout=10000)
+
+        _login_enterprise(page, enterprise)
+        _open_manager(page, PROJECT_ROUTE)
+        _search_row(page, title)
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+        row.get_by_role("button", name="编辑", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("项目编辑", exact=True)).to_be_visible(timeout=10000)
+        _fill_text(dialog, "标题", edited_title)
+        _fill_textarea(dialog, "公告详情", edited_detail)
+        response, _ = _submit_form(page, dialog, f"/project/{row_id}", method="PUT")
+        sent = response.request.post_data_json
+        assert sent["projectTitle"] == edited_title
+        assert sent["id"] == row_id or str(sent["id"]) == str(row_id)
+
+        edited = _wait_db_row(
+            db,
+            "select project_title,status,review_status from project_info where id=%s",
+            (row_id,),
+            lambda r: r["project_title"] == edited_title
+            and str(r["status"]) == "wait_audit"
+            and str(r["review_status"]) == "wait_review",
+        )
+        assert edited["project_title"] == edited_title
+
+        _submit_audit(association_page, PROJECT_ROUTE, edited_title, "/project/review")
+        _submit_audit(operator_page, PROJECT_ROUTE, edited_title, "/project/review")
+        released = _wait_db_row(
+            db,
+            "select project_title,status,review_status,publish_time from project_info where id=%s",
+            (row_id,),
+            lambda r: r["project_title"] == edited_title
+            and str(r["status"]) == "release"
+            and str(r["review_status"]) == "review_pass",
+        )
+        assert released["publish_time"], f"编辑重提后 publish_time 为空: {released}"
+
+        _open_public_list(page, "/keyProject", ".key-project-page")
+        page.get_by_text("市政项目", exact=True).click()
+        expect(page.get_by_text(edited_title, exact=True).first).to_be_visible(timeout=20000)
+        with page.expect_popup() as popup_info:
+            page.get_by_text(edited_title, exact=True).first.click()
+        detail = popup_info.value
+        detail.wait_for_load_state("domcontentloaded", timeout=30000)
+        assert re.search(r"/keyProject/detail/[^/]+", detail.url), f"项目详情跳转异常: {detail.url}"
+        expect(detail.get_by_text(edited_title, exact=True).first).to_be_visible(timeout=20000)
+        expect(detail.get_by_text(edited_detail, exact=True)).to_be_visible(timeout=10000)
+        detail.close()
+    finally:
+        if row_id is None:
+            row = db_row(
+                db,
+                "select id from project_info where project_title in (%s, %s) and deleted=0 "
+                "order by create_time desc limit 1",
+                (title, edited_title),
+            )
+            row_id = row["id"] if row else None
+        if row_id:
+            _delete_row(db, "project_info", row_id, edited_title)
+
+
+@allure.epic("管理后台")
+@allure.feature("关键表单联动")
+@allure.title("PERM-108 需求驳回后编辑重提：协会驳回 -> 企业编辑 -> 两段审核 -> 官网新内容")
+@case("PERM-108", module="管理后台关键表单", layer="flow")
+@pytest.mark.endpoint("POST", "/demand-release")
+@pytest.mark.endpoint("PUT", "/demand-release/{id}")
+@pytest.mark.endpoint("POST", "/demand-release/review")
+def test_demand_reject_edit_resubmit(
+    ui_enterprise,
+    association_page: Page,
+    operator_page: Page,
+    page: Page,
+) -> None:
+    db, enterprise = ui_enterprise
+    tag = _tag()
+    title = f"AUTOTEST_后台需求驳回_{tag}"
+    edited_title = f"AUTOTEST_后台需求重提_{tag}"
+    edited_detail = f"AUTOTEST 需求驳回后修改详情 {tag}"
+    row_id: int | None = None
+    try:
+        row_id = _create_demand_ui(page, enterprise, db, title, "AUTOTEST 需求驳回前详情")
+
+        remark = f"AUTOTEST 需求驳回原因 {tag}"
+        _submit_audit(
+            association_page,
+            DEMAND_ROUTE,
+            title,
+            "/demand-release/review",
+            passed=False,
+            remark=remark,
+        )
+        rejected = _wait_db_row(
+            db,
+            "select status,review_status,review_remark,publish_time from demand_release_info where id=%s",
+            (row_id,),
+            lambda r: str(r["status"]) == "reject" and str(r["review_status"]) == "review_not_pass",
+        )
+        assert rejected["review_remark"] == remark
+        assert rejected["publish_time"] is None
+
+        _open_public_list(page, f"/demandPage?type={DEMAND_TYPE}", ".project-page")
+        page.wait_for_load_state("networkidle", timeout=30000)
+        expect(page.get_by_text(title, exact=True)).to_have_count(0, timeout=10000)
+
+        _login_enterprise(page, enterprise)
+        _open_manager(page, DEMAND_ROUTE)
+        _search_row(page, title)
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+        row.get_by_role("button", name="编辑", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("需求编辑", exact=True)).to_be_visible(timeout=10000)
+        _fill_text(dialog, "标题", edited_title)
+        _fill_textarea(dialog, "需求详情", edited_detail)
+        response, _ = _submit_form(page, dialog, f"/demand-release/{row_id}", method="PUT")
+        sent = response.request.post_data_json
+        assert sent["demandTitle"] == edited_title
+        assert sent["id"] == row_id or str(sent["id"]) == str(row_id)
+
+        edited = _wait_db_row(
+            db,
+            "select demand_title,status,review_status from demand_release_info where id=%s",
+            (row_id,),
+            lambda r: r["demand_title"] == edited_title
+            and str(r["status"]) == "wait_audit"
+            and str(r["review_status"]) == "wait_review",
+        )
+        assert edited["demand_title"] == edited_title
+
+        _submit_audit(association_page, DEMAND_ROUTE, edited_title, "/demand-release/review")
+        _submit_audit(operator_page, DEMAND_ROUTE, edited_title, "/demand-release/review")
+        released = _wait_db_row(
+            db,
+            "select demand_title,status,review_status,publish_time from demand_release_info where id=%s",
+            (row_id,),
+            lambda r: r["demand_title"] == edited_title
+            and str(r["status"]) == "release"
+            and str(r["review_status"]) == "review_pass",
+        )
+        assert released["publish_time"], f"编辑重提后 publish_time 为空: {released}"
+
+        _open_public_list(page, f"/demandPage?type={DEMAND_TYPE}", ".project-page")
+        expect(page.get_by_text(edited_title, exact=True).first).to_be_visible(timeout=20000)
+        with page.expect_popup() as popup_info:
+            page.get_by_text(edited_title, exact=True).first.click()
+        detail = popup_info.value
+        detail.wait_for_load_state("domcontentloaded", timeout=30000)
+        assert re.search(r"/demandPage/detail/[^/]+", detail.url), f"需求详情跳转异常: {detail.url}"
+        expect(detail.get_by_text(edited_title, exact=True).first).to_be_visible(timeout=20000)
+        expect(detail.get_by_text(edited_detail, exact=True)).to_be_visible(timeout=10000)
+        detail.close()
+    finally:
+        if row_id is None:
+            row = db_row(
+                db,
+                "select id from demand_release_info where demand_title in (%s, %s) and deleted=0 "
+                "order by create_time desc limit 1",
+                (title, edited_title),
+            )
+            row_id = row["id"] if row else None
+        if row_id:
+            _delete_row(db, "demand_release_info", row_id, edited_title)
