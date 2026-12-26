@@ -9,6 +9,7 @@ H5 专项事实（断言前必读）：
 - 每页 limit=10：行业动态 10+1、政策资讯 7、政策解读 4；
 - 同一组件多渲染一份 0 宽隐藏副本（10 条列表 ×2），条数读取必须可见性过滤。
 """
+
 from __future__ import annotations
 
 import re
@@ -156,7 +157,8 @@ def test_card_click(pol_h5) -> None:
 def test_hidden_copy_filtered(pol_h5) -> None:
     hidden = pol_h5.page.evaluate(
         """() => [...document.querySelectorAll('article')]
-             .filter(a => a.getBoundingClientRect().width === 0).length""")
+             .filter(a => a.getBoundingClientRect().width === 0).length"""
+    )
     assert hidden >= 1, "未发现隐藏副本，选择器可能已变化"
     assert len(pol_h5.cards()) == cfg()["tabs"]["page1"]["行业动态"], "可见条数被隐藏副本污染"
 
@@ -222,14 +224,19 @@ def test_api_limit(pol_h5) -> None:
     # 只要存在一条“行业动态、limit=10”的列表请求，就满足该页首屏契约。
     expected_limit = str(cfg()["list"]["per_page"])
     expected_type = cfg()["tabs"]["types"]["行业动态"]
+    if not pol_h5.api:
+        # 首次加载可能在 request 监听器挂载前已完成；补一次受控加载，避免偶发空捕获。
+        with pol_h5.page.expect_request(lambda req: "/api/gw/news/pub/page" in req.url, timeout=30000):
+            pol_h5.page.reload(wait_until="domcontentloaded")
+        pol_h5.page.wait_for_selector("article", state="attached", timeout=40000)
     captured = []
     for url in pol_h5.api:
         query = url.split("?", 1)[-1]
         captured.append(dict(p.split("=", 1) for p in query.split("&") if "=" in p))
 
-    assert any(
-        p.get("limit") == expected_limit and p.get("type") == expected_type for p in captured
-    ), f"接口参数：{captured}"
+    assert any(p.get("limit") == expected_limit and p.get("type") == expected_type for p in captured), (
+        f"接口参数：{captured}"
+    )
 
 
 @allure.story(MODULE)
@@ -249,14 +256,11 @@ def test_detail_header(pol_h5_detail) -> None:
 def test_detail_body(pol_h5_detail) -> None:
     paras = pol_h5_detail.paragraphs()
     assert len(paras) >= cfg()["detail"]["paragraphs_min"], f"正文段数：{len(paras)}"
-    assert pol_h5_detail.body_chars() >= cfg()["detail"]["body_chars_min"], \
-        f"正文字数：{pol_h5_detail.body_chars()}"
-    assert pol_h5_detail.source().startswith(cfg()["detail"]["source_prefix"]), \
-        f"来源：{pol_h5_detail.source()!r}"
+    assert pol_h5_detail.body_chars() >= cfg()["detail"]["body_chars_min"], f"正文字数：{pol_h5_detail.body_chars()}"
+    assert pol_h5_detail.source().startswith(cfg()["detail"]["source_prefix"]), f"来源：{pol_h5_detail.source()!r}"
     box = pol_h5_detail.scroll_container()
     assert box and box["sh"] > box["ch"], f"正文未撑开可滚动容器：{box}"
-    poll_until(pol_h5_detail.page, pol_h5_detail.body_images,
-               lambda i: i["nw"] <= 0, "H5 政策详情正文图")
+    poll_until(pol_h5_detail.page, pol_h5_detail.body_images, lambda i: i["nw"] <= 0, "H5 政策详情正文图")
 
 
 @allure.story(MODULE)
