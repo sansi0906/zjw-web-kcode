@@ -230,3 +230,114 @@ def test_role_profile_pages_null_safe(admin_page: Page) -> None:
         if errors:
             issues.append(f"{label}({route}) 未捕获 JS 异常: {errors[0][:160]}")
     assert not issues, "角色资料页空值未兜底:\n" + "\n".join(issues)
+
+
+# ---------------------------------------------------------------------------
+# 跨角色前端权限兜底：企业/协会账号直接输入 URL 打开平台专有页面时，
+# 前端应因动态路由未注册而落到 404，且不渲染任何业务数据。
+# 菜单清单从 sys_menu × sys_role_menu 实时计算，避免角色调整后用例失真。
+# ---------------------------------------------------------------------------
+
+PLATFORM_ROLE = "platform"
+ENTERPRISE_ROLE_CODES = (
+    "register",
+    "enterprise",
+    "material_sale",
+    "material_rent",
+    "equipment_rent",
+    "equipment_sale",
+    "labor_employment",
+    "demand_release",
+    "project",
+)
+ASSOCIATION_ROLE_CODES = ("ass_register", "association")
+
+
+def _page_menus_by_role(role_codes: tuple[str, ...]) -> dict[str, str]:
+    """返回 role_codes 可见的页面菜单 {url: name}。"""
+    db = connect_db()
+    try:
+        with db.cursor() as cur:
+            cur.execute(
+                "select distinct m.url, m.name from sys_menu m "
+                "join sys_role_menu rm on rm.menu_id = m.id and rm.deleted = 0 "
+                "join sys_role r on r.id = rm.role_id and r.deleted = 0 "
+                "where m.deleted = 0 and m.type = 0 and m.url is not null and m.url <> '' "
+                "and r.role_code = any(%s)",
+                (list(role_codes),),
+            )
+            return {url: name for url, name in cur.fetchall()}
+    finally:
+        db.close()
+
+
+@pytest.fixture(scope="module")
+def platform_only_routes() -> list[tuple[str, str]]:
+    platform = _page_menus_by_role((PLATFORM_ROLE,))
+    enterprise = _page_menus_by_role(ENTERPRISE_ROLE_CODES)
+    association = _page_menus_by_role(ASSOCIATION_ROLE_CODES)
+    only = [
+        (name, url)
+        for url, name in platform.items()
+        if url not in enterprise and url not in association
+    ]
+    assert len(only) >= 30, f"平台专有页面数量异常: {len(only)}"
+    return only
+
+
+def _assert_denied(page: Page, routes: list[tuple[str, str]], role: str) -> None:
+    """逐个直开，断言落 404 且无数据行、无 JS 异常。"""
+    errors: list[str] = []
+
+    def _on_error(exc: Exception) -> None:
+        errors.append(str(exc))
+
+    page.on("pageerror", _on_error)
+    issues: list[str] = []
+    try:
+        for name, route in routes:
+            errors.clear()
+            page.goto(f"{MANAGER}/#{route}", wait_until="domcontentloaded", timeout=45000)
+            page.wait_for_timeout(800)
+            body = page.locator("body").inner_text()
+            if "/404" not in page.url and "返回首页" not in body:
+                issues.append(f"{role} 直开「{name}」({route}) 未落 404，实际文案: {body.strip()[:60]}")
+                continue
+            rows = page.locator(".el-table__body tbody tr").count()
+            if rows:
+                issues.append(f"{role} 直开「{name}」({route}) 渲染了 {rows} 行数据")
+            if errors:
+                issues.append(f"{role} 直开「{name}」({route}) JS 异常: {errors[0][:120]}")
+    finally:
+        page.remove_listener("pageerror", _on_error)
+    assert not issues, "跨角色路由兜底失效:\n" + "\n".join(issues)
+
+
+@allure.epic("管理后台")
+@allure.feature("跨角色权限")
+@allure.title("PERM-123 企业账号直开平台专有页面应落 404 且不渲染数据")
+@case("PERM-123", module="管理后台UI冒烟", layer="flow")
+def test_enterprise_cannot_open_platform_pages(
+    enterprise_page: Page, platform_only_routes: list[tuple[str, str]]
+) -> None:
+    _assert_denied(enterprise_page, platform_only_routes, "企业")
+
+
+@allure.epic("管理后台")
+@allure.feature("跨角色权限")
+@allure.title("PERM-124 协会账号直开平台专有页面应落 404 且不渲染数据")
+@case("PERM-124", module="管理后台UI冒烟", layer="flow")
+def test_association_cannot_open_platform_pages(
+    association_page: Page, platform_only_routes: list[tuple[str, str]]
+) -> None:
+    _assert_denied(association_page, platform_only_routes, "协会")
+
+
+@allure.epic("管理后台")
+@allure.feature("跨角色权限")
+@allure.title("PERM-125 企业账号可正常打开自己的菜单（对照组）")
+@case("PERM-125", module="管理后台UI冒烟", layer="flow")
+def test_enterprise_own_menus_still_open(enterprise_page: Page) -> None:
+    """防止“全部落 404”式假通过：企业自己的菜单必须真的能打开。"""
+    for ctl in (HOME, PROJECT, DEMAND, MATERIAL_SALE):
+        _goto(enterprise_page, ctl[0], ctl[1], ctl[2])
