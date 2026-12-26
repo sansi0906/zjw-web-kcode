@@ -1309,3 +1309,59 @@ def test_news_save_token_expired_flow(page: Page) -> None:
         assert row is None, f"登录失效仍落库: {row}"
     finally:
         page.unroute(NEWS_POST_ROUTE)
+
+
+# ---------------------------------------------------------------------------
+# 配置类表单四层联动：后台表单 -> 接口请求体 -> 数据库 -> 公开接口消费。
+# 只创建 AUTOTEST 前缀的临时配置项，结束后按主键硬删除。
+# ---------------------------------------------------------------------------
+
+HOT_WORD_ROUTE = "operationService/hotWordManagement/index"
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-126 热搜词：后台新增 -> 接口 -> 库 -> 官网公开热词列表")
+@case("PERM-126", module="管理后台关键表单", layer="flow")
+def test_hot_word_form_to_public(page: Page) -> None:
+    """热搜词名称前端限 6 字，公开接口 limit 最多 8 条。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    # 名称上限 6 字，取 tag 末 4 位保证唯一
+    name = f"测{tag[-4:]}"
+    hot_id: int | None = None
+    try:
+        page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+        page.wait_for_selector(".user-card", timeout=20000)
+        login(page, account=settings.account_super_admin)
+
+        _open_manager(page, HOT_WORD_ROUTE)
+        page.get_by_role("button", name="新增热搜词", exact=True).click()
+        dialog = _dialog(page)
+        _fill_text(dialog, "热搜词名称", name)
+
+        response, payload = _submit_form(page, dialog, "/hot-word", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,sort,enabled_status from hot_word where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        hot_id = int(created["id"])
+        assert created["sort"] == 0, created
+
+        _, public = api.call("GET", "/gw/hot-word/list", params={"limit": 8})
+        assert business_ok(public), public
+        names = [item["name"] for item in public["data"]]
+        assert name in names, f"公开热搜词未消费后台新增: {names}"
+    finally:
+        if hot_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from hot_word where id=%s", (hot_id,))
+            db.commit()
+        db.close()
