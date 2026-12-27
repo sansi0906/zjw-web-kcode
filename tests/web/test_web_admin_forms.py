@@ -15,9 +15,11 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
 import time
+from datetime import date, timedelta
 from typing import Any
 from urllib.parse import unquote, urlparse
 
@@ -174,9 +176,11 @@ def _response_matcher(method: str, path: str):
     return _match
 
 
-def _submit_form(page: Page, dialog, path: str, method: str = "POST") -> tuple[Any, dict[str, Any]]:
+def _submit_form(
+    page: Page, dialog, path: str, method: str = "POST", button: str = "确定"
+) -> tuple[Any, dict[str, Any]]:
     with page.expect_response(_response_matcher(method, path), timeout=30000) as info:
-        dialog.get_by_role("button", name="确定", exact=True).click()
+        dialog.get_by_role("button", name=button, exact=True).click()
     response = info.value
     assert response.status == 200, f"{path} HTTP {response.status}: {response.text()[:500]}"
     body = response.json()
@@ -1363,5 +1367,358 @@ def test_hot_word_form_to_public(page: Page) -> None:
         if hot_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from hot_word where id=%s", (hot_id,))
+            db.commit()
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# 配置类表单四层联动（续）：开屏弹窗 / 供应大厅轮播图 / 会展活动 / 示范项目。
+# 这四类表单都带图片上传，统一走真实 /sys/file/upload，不 mock 上传。
+# ---------------------------------------------------------------------------
+
+POPUP_ROUTE = "operationService/openPopupManagement/index"
+SUPPLY_BANNER_ROUTE = "operationService/supplyBannerManagement/index"
+EXHIBITION_ROUTE = "operationService/exhibitionActivityManagement/index"
+DEMO_PROJECT_ROUTE = "intelligentConstructionRelease/demonstrationProject/index"
+
+
+def _png(size: int = 48) -> bytes:
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (size, size), (30, 120, 200)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _login_manager(page: Page) -> None:
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+    page.wait_for_selector(".user-card", timeout=20000)
+    login(page, account=settings.account_super_admin)
+
+
+def _upload_image(page: Page, dialog, label: str, name: str = "autotest.png") -> str:
+    """给表单项的图片上传控件选一张临时 PNG，等上传接口成功并回填，返回文件 uri。"""
+    item = _form_item(dialog, label)
+    file_input = item.locator('input[type="file"]').first
+    with page.expect_response(
+        lambda r: "/sys/file/upload" in r.url and r.request.method == "POST", timeout=30000
+    ) as info:
+        file_input.set_input_files(
+            files=[{"name": name, "mimeType": "image/png", "buffer": _png()}]
+        )
+    response = info.value
+    assert response.status == 200, f"图片上传 HTTP {response.status}: {response.text()[:300]}"
+    body = response.json()
+    assert business_ok(body), f"图片上传失败: {body}"
+    uri = (body.get("data") or {}).get("uri")
+    assert uri, f"上传未返回 uri: {body}"
+    expect(item.locator(".el-upload-list__item-thumbnail").first).to_be_visible(timeout=15000)
+    return uri
+
+
+def _fill_number(dialog, label: str, value: int) -> None:
+    """数字字段有两种渲染：inputNumber 走 el-input-number，inputType=number 走普通 el-input。"""
+    item = _form_item(dialog, label)
+    inner = item.locator(".el-input-number input").first
+    if inner.count() == 0:
+        inner = item.locator("input").first
+    inner.fill(str(value))
+    inner.blur()
+
+
+def _fill_daterange(page: Page, dialog, label: str, start: str, end: str) -> str | None:
+    """填日期范围。返回面板直选到的两个日期（若走面板），否则 None。"""
+    item = _form_item(dialog, label)
+    inputs = item.locator(".el-range-input")
+    inputs.nth(0).click()
+    inputs.nth(0).fill(start)
+    inputs.nth(1).fill(end)
+    page.keyboard.press("Enter")
+    return None
+
+
+def _click_radio(dialog, label: str, text: str, index: int = 0) -> None:
+    item = _form_item(dialog, label, index)
+    item.get_by_text(text, exact=True).click()
+
+
+def _enable_row_switch(page: Page, text: str, path: str) -> dict:
+    row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=text).first
+    expect(row).to_be_visible(timeout=20000)
+    with page.expect_response(_response_matcher("PUT", path), timeout=30000) as info:
+        row.locator(".el-switch").first.click()
+    response = info.value
+    assert response.status == 200, f"{path} HTTP {response.status}: {response.text()[:300]}"
+    body = response.json()
+    assert business_ok(body), f"{path} 业务失败: {body}"
+    return body
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-127 开屏弹窗：后台新增->列表启用->官网按位置取当前弹窗")
+@case("PERM-127", module="管理后台关键表单", layer="flow")
+def test_popup_form_to_public(page: Page) -> None:
+    """弹窗新增默认关闭（enabled=0），只有列表启用后官网 position 才返回它。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST弹窗{tag[-6:]}"
+    popup_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, POPUP_ROUTE)
+        page.get_by_role("button", name="新增弹窗", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "弹窗名称", name)
+        big = _upload_image(page, dialog, "弹窗大图")
+        thumb = _upload_image(page, dialog, "缩略图")
+        _click_radio(dialog, "是否跳转", "不跳转")
+
+        response, payload = _submit_form(page, dialog, "/popup", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["position"] == 1, sent
+        assert sent["isJump"] == 0, sent
+        assert not sent.get("jumpUrl"), sent
+        assert sent["imageUrl"] == big, sent
+        assert sent["thumbnail"] == thumb, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,position,is_jump,enabled,image_url,thumbnail from popup where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        popup_id = int(created["id"])
+        assert int(created["position"]) == 1 and int(created["is_jump"]) == 0, created
+        assert int(created["enabled"]) == 0, f"新增弹窗默认应为关闭: {created}"
+        assert created["image_url"] == big and created["thumbnail"] == thumb, created
+
+        _, before = api.call("GET", "/gw/popup/position/1")
+        assert business_ok(before), before
+        assert before.get("data") is None, f"同位置已有启用弹窗，无法验证唯一性: {before}"
+
+        _enable_row_switch(page, name, f"/popup/{popup_id}/1")
+        _wait_db_row(
+            db,
+            "select id,enabled from popup where id=%s",
+            (popup_id,),
+            lambda r: int(r["enabled"]) == 1,
+        )
+
+        _, after = api.call("GET", "/gw/popup/position/1")
+        assert business_ok(after), after
+        data = after.get("data") or {}
+        assert str(data.get("id")) == str(popup_id), f"官网未取到刚启用的弹窗: {after}"
+        assert big in json.dumps(data, ensure_ascii=False), f"官网弹窗大图不一致: {data}"
+    finally:
+        if popup_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from popup where id=%s", (popup_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-128 供应大厅轮播图：后台新增->接口->库->官网轮播列表首条")
+@case("PERM-128", module="管理后台关键表单", layer="flow")
+def test_supply_banner_form_to_public(page: Page) -> None:
+    """轮播图新增默认启用；官网按 sort 倒序，sort=9 的新图应排第一。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    jump_url = f"/autotest-banner-{tag}"
+    banner_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, SUPPLY_BANNER_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("新增供应大厅轮播图", exact=True)).to_be_visible(timeout=10000)
+
+        image = _upload_image(page, dialog, "轮播图")
+        _fill_text(dialog, "跳转地址", jump_url)
+        _fill_number(dialog, "排序", 9)
+
+        response, payload = _submit_form(page, dialog, "/supply-banner-config", method="POST", button="保存")
+        sent = response.request.post_data_json
+        assert sent["jumpType"] == "jump_link", sent
+        assert sent["jumpUrl"] == jump_url, sent
+        assert sent["image"] == image, sent
+        assert int(sent["sort"]) == 9, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,jump_url,image,sort,enabled_status from supply_banner_config where jump_url=%s and deleted=0",
+            (jump_url,),
+            lambda r: r["jump_url"] == jump_url,
+        )
+        banner_id = int(created["id"])
+        assert int(created["enabled_status"]) == 1, f"新增轮播图默认应启用: {created}"
+        assert int(created["sort"]) == 9 and created["image"] == image, created
+
+        _, public = api.call("GET", "/gw/supply-banner-config/list")
+        assert business_ok(public), public
+        items = public.get("data") or []
+        ids = [str(item.get("id")) for item in items]
+        assert str(banner_id) in ids, f"官网轮播未消费后台新增: {items}"
+        assert ids[0] == str(banner_id), f"sort=9 应排首位: {items}"
+    finally:
+        if banner_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from supply_banner_config where id=%s", (banner_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-129 会展活动：后台新增->接口->库->官网活动列表/详情")
+@case("PERM-129", module="管理后台关键表单", layer="flow")
+def test_exhibition_form_to_public(page: Page) -> None:
+    """活动时间不能是过去；sort=0 且排序为优先级升序，新活动应排列表首条。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST会展{tag[-6:]}"
+    location = f"AUTOTEST馆{tag[-4:]}"
+    intro = f"AUTOTEST 会展活动简介{tag[-4:]}"
+    detail = f"AUTOTEST活动说明{tag}"
+    start_day = date.today() + timedelta(days=2)
+    end_day = date.today() + timedelta(days=5)
+    exhibit_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, EXHIBITION_ROUTE)
+        page.get_by_role("button", name="新增活动", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("新增活动", exact=True).first).to_be_visible(timeout=10000)
+
+        _fill_text(dialog, "活动名称", name)
+        _fill_text(dialog, "活动地点", location)
+        _fill_text(dialog, "活动简介", intro)
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(detail)
+        _fill_daterange(page, dialog, "活动时间", start_day.isoformat(), end_day.isoformat())
+        image = _upload_image(page, dialog, "展示图")
+        _fill_number(dialog, "优先级", 0)
+
+        response, payload = _submit_form(page, dialog, "/exhibition-activity", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["location"] == location, sent
+        assert sent["intro"] == intro, sent
+        assert detail in unquote(sent["description"]), sent
+        assert sent["startDate"] == start_day.isoformat(), sent
+        assert sent["endDate"] == end_day.isoformat(), sent
+        assert sent["image"] == image, sent
+        assert int(sent["sort"]) == 0, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,location,intro,start_date,end_date,image,sort,enabled_status "
+            "from exhibition_activity where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        exhibit_id = int(created["id"])
+        assert int(created["enabled_status"]) == 1, f"新增活动默认应启用: {created}"
+        assert str(created["start_date"]) == start_day.isoformat(), created
+        assert str(created["end_date"]) == end_day.isoformat(), created
+        assert created["image"] == image and int(created["sort"]) == 0, created
+
+        _, public = api.call("GET", "/gw/exhibition-activity/list", params={"limit": 4})
+        assert business_ok(public), public
+        items = public.get("data") or []
+        ids = [str(item.get("id")) for item in items]
+        assert ids and ids[0] == str(exhibit_id), f"优先级 0 应排官网活动列表首条: {items}"
+
+        _, detail_body = api.call("GET", f"/gw/exhibition-activity/{exhibit_id}")
+        assert business_ok(detail_body), detail_body
+        assert (detail_body.get("data") or {}).get("name") == name, detail_body
+    finally:
+        if exhibit_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from exhibition_activity where id=%s", (exhibit_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-130 示范项目：后台新增->接口->库->官网示范项目分页/详情")
+@case("PERM-130", module="管理后台关键表单", layer="flow")
+def test_demonstration_project_form_to_public(page: Page) -> None:
+    """官网只取 status=1 且按 keyword 模糊匹配名称。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST示范项目{tag[-6:]}"
+    tag_text = f"测{tag[-4:]}"
+    detail = f"AUTOTEST示范项目详情{tag}"
+    project_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, DEMO_PROJECT_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "项目名称", name)
+        cover = _upload_image(page, dialog, "封面图片")
+
+        tag_input = _form_item(dialog, "标签").locator("input").first
+        tag_input.fill(tag_text)
+        _form_item(dialog, "标签").get_by_role("button", name="添加", exact=True).click()
+        expect(_form_item(dialog, "标签").locator(".el-tag").filter(has_text=tag_text)).to_be_visible(
+            timeout=10000
+        )
+
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(detail)
+
+        response, payload = _submit_form(page, dialog, "/demonstration-project", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["coverImg"] == cover, sent
+        assert tag_text in (sent.get("tags") or []), sent
+        assert int(sent["sort"]) == 999, sent
+        assert int(sent["status"]) == 1, sent
+        assert detail in unquote(sent["content"]), sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,cover_img,tags,sort,status from demonstration_project where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        project_id = int(created["id"])
+        assert int(created["status"]) == 1, f"新增示范项目默认应启用: {created}"
+        assert created["cover_img"] == cover, created
+        assert tag_text in str(created["tags"]), created
+
+        _, public_page = api.call(
+            "GET", "/gw/demonstration-project/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert business_ok(public_page), public_page
+        data = public_page.get("data") or {}
+        ids = [str(item.get("id")) for item in (data.get("list") or [])]
+        assert str(project_id) in ids, f"官网示范项目分页未消费后台新增: {data}"
+
+        _, detail_body = api.call("GET", f"/gw/demonstration-project/{project_id}")
+        assert business_ok(detail_body), detail_body
+        assert (detail_body.get("data") or {}).get("name") == name, detail_body
+    finally:
+        if project_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from demonstration_project where id=%s", (project_id,))
             db.commit()
         db.close()
