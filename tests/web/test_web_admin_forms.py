@@ -1380,6 +1380,9 @@ POPUP_ROUTE = "operationService/openPopupManagement/index"
 SUPPLY_BANNER_ROUTE = "operationService/supplyBannerManagement/index"
 EXHIBITION_ROUTE = "operationService/exhibitionActivityManagement/index"
 DEMO_PROJECT_ROUTE = "intelligentConstructionRelease/demonstrationProject/index"
+UNIT_ROUTE = "productConfiguration/unitConfiguration/index"
+BRAND_ROUTE = "productConfiguration/brandManagement/index"
+BANNER_ROUTE = "operationService/bannerManagement/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -1440,6 +1443,20 @@ def _fill_daterange(page: Page, dialog, label: str, start: str, end: str) -> str
 def _click_radio(dialog, label: str, text: str, index: int = 0) -> None:
     item = _form_item(dialog, label, index)
     item.get_by_text(text, exact=True).click()
+
+
+def _select_tab(page: Page, text: str) -> None:
+    """切到指定字典 tab，并等表格重新加载完成。"""
+    tab = page.locator(".df-tabs-item").filter(has_text=text).first
+    expect(tab).to_be_visible(timeout=20000)
+    if "active" not in (tab.get_attribute("class") or ""):
+        with page.expect_response(
+            lambda r: r.request.method == "GET" and "/page" in urlparse(r.url).path, timeout=30000
+        ):
+            tab.click()
+    expect(
+        page.locator(".el-table__body-wrapper tbody tr, .el-table__empty-block").first
+    ).to_be_visible(timeout=20000)
 
 
 def _enable_row_switch(page: Page, text: str, path: str) -> dict:
@@ -1720,5 +1737,176 @@ def test_demonstration_project_form_to_public(page: Page) -> None:
         if project_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from demonstration_project where id=%s", (project_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-131 单位配置：后台按类型新增->接口->库->发布侧按类型取单位")
+@case("PERM-131", module="管理后台关键表单", layer="flow")
+def test_unit_config_form_to_consumer(page: Page) -> None:
+    """单位 tab 的 key 即 type，新增后 /unit/list/{type} 才能取到，企业发布商品依赖它。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST单位{tag[-6:]}"
+    unit_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, UNIT_ROUTE)
+        _select_tab(page, "设备出售")
+        page.get_by_role("button", name="添加", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "单位名称", name)
+        _fill_number(dialog, "优先级", 3)
+
+        response, payload = _submit_form(page, dialog, "/unit", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["type"] == "equipment", f"type 应取当前 tab 的 key: {sent}"
+        assert int(sent["sort"]) == 3, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,sort from unit where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        unit_id = int(created["id"])
+        assert created["type"] == "equipment", f"库内 type 应与 tab 一致: {created}"
+        assert int(created["sort"]) == 3, created
+
+        # 后台 UI 登录同账号会把先前的 token 挤掉，消费验证前重新登录拿新 token
+        token = api.login()
+        _, consumed = api.call("GET", f"/unit/list/{created['type']}", token=token)
+        assert business_ok(consumed), consumed
+        ids = [str(item.get("id")) for item in (consumed.get("data") or [])]
+        assert str(unit_id) in ids, f"发布侧单位下拉未消费后台新增: {consumed.get('data')}"
+
+        _, other = api.call("GET", "/unit/list/equipment_rent", token=token)
+        assert business_ok(other), other
+        other_names = [item.get("name") for item in (other.get("data") or [])]
+        assert name not in other_names, f"单位被写成了错误的 type: {other_names[:10]}"
+    finally:
+        if unit_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from unit where id=%s", (unit_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-132 品牌管理：后台新增->接口->库->发布侧按类型取品牌")
+@case("PERM-132", module="管理后台关键表单", layer="flow")
+def test_brand_config_form_to_consumer(page: Page) -> None:
+    """品牌按 type 隔离，同名不同 type 合法；新增后 /brand/list/{type} 才能取到。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST品牌{tag[-6:]}"
+    description = f"AUTOTEST品牌描述{tag}"
+    brand_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, BRAND_ROUTE)
+        _select_tab(page, "设备出售")
+        page.get_by_role("button", name="添加", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "品牌名称", name)
+        _fill_number(dialog, "优先级", 5)
+        _fill_textarea(dialog, "描述", description)
+
+        response, payload = _submit_form(page, dialog, "/brand", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["type"] == "equipment", f"type 应取当前 tab 的 key: {sent}"
+        assert int(sent["sort"]) == 5, sent
+        assert sent["description"] == description, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,sort,description from brand where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        brand_id = int(created["id"])
+        assert created["type"] == "equipment", created
+        assert int(created["sort"]) == 5, created
+        assert created["description"] == description, created
+
+        # 后台 UI 登录同账号会把先前的 token 挤掉，消费验证前重新登录拿新 token
+        token = api.login()
+        _, consumed = api.call("GET", f"/brand/list/{created['type']}", token=token)
+        assert business_ok(consumed), consumed
+        ids = [str(item.get("id")) for item in (consumed.get("data") or [])]
+        assert str(brand_id) in ids, f"发布侧品牌下拉未消费后台新增: {consumed.get('data')}"
+
+        _, other = api.call("GET", "/brand/list/building_materials", token=token)
+        assert business_ok(other), other
+        other_ids = [str(item.get("id")) for item in (other.get("data") or [])]
+        assert str(brand_id) not in other_ids, "建材品牌列表不应出现设备品牌"
+    finally:
+        if brand_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from brand where id=%s", (brand_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-133 首页轮播图：后台上传新增->接口->库->官网轮播列表首条")
+@case("PERM-133", module="管理后台关键表单", layer="flow")
+def test_banner_form_to_public(page: Page) -> None:
+    """新增默认启用，官网 gw 列表按 sort 倒序且只取启用项。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    jump_url = f"https://autotest.local/banner/{tag}"
+    banner_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, BANNER_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        image = _upload_image(page, dialog, "轮播图")
+        _fill_text(dialog, "跳转地址", jump_url)
+        _fill_number(dialog, "排序", 9)
+
+        response, payload = _submit_form(page, dialog, "/banner-config", method="POST", button="保存")
+        sent = response.request.post_data_json
+        assert sent["image"] == image, sent
+        assert sent["jumpUrl"] == jump_url, sent
+        assert sent["jumpType"] == "jump_link", f"默认跳转类型应为站内链接: {sent}"
+        assert int(sent["sort"]) == 9, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,image,jump_url,jump_type,sort,enabled_status from banner_config "
+            "where jump_url=%s and deleted=0",
+            (jump_url,),
+            lambda r: r["jump_url"] == jump_url,
+        )
+        banner_id = int(created["id"])
+        assert created["image"] == image, created
+        assert int(created["enabled_status"]) == 1, f"新增轮播图默认应启用: {created}"
+
+        _, public = api.call("GET", "/gw/banner-config/list")
+        assert business_ok(public), public
+        items = public.get("data") or []
+        ids = [str(item.get("id")) for item in items]
+        assert ids and ids[0] == str(banner_id), f"排序 9 应排官网轮播首条: {ids[:5]}"
+    finally:
+        if banner_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from banner_config where id=%s", (banner_id,))
             db.commit()
         db.close()
