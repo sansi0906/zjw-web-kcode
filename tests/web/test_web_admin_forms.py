@@ -1387,6 +1387,7 @@ CATEGORY_ROUTE = "productConfiguration/categoryConfiguration/index"
 LABEL_ROUTE = "productConfiguration/labelConfiguration/index"
 DEMO_ENTERPRISE_ROUTE = "intelligentConstructionRelease/demonstrationEnterprise/index"
 TECH_PRODUCT_ROUTE = "intelligentConstructionRelease/newTechnologyAndProduct/index"
+INDUSTRY_SERVICE_ROUTE = "operationService/industryServiceManagement/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -2202,5 +2203,72 @@ def test_technology_product_form_to_public(page: Page) -> None:
         if product_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from news_technology_product where id=%s", (product_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-138 功能专区配置：后台新增一级产业服务->接口->库->官网首页专区树")
+@case("PERM-138", module="管理后台关键表单", layer="flow")
+def test_industry_service_form_to_public(page: Page) -> None:
+    """一级分类必须带三张封面图；新增默认启用，官网 gw 列表按 sort 升序返回树形结构。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AT服{tag[-4:]}"
+    jump_url = f"https://autotest.local/service/{tag}"
+    service_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, INDUSTRY_SERVICE_ROUTE)
+        page.get_by_role("button", name="新增产业服务", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "产业服务名称", name)
+        _click_radio(dialog, "产业服务类型", "一级分类")
+        _click_radio(dialog, "是否跳转", "跳转")
+        _fill_text(dialog, "跳转链接", jump_url)
+        selected = _upload_image(page, dialog, "封面图（选中）")
+        unselected = _upload_image(page, dialog, "封面图（未选中）")
+        mobile = _upload_image(page, dialog, "移动端封面图")
+        _fill_number(dialog, "优先级", 9999)
+
+        response, payload = _submit_form(page, dialog, "/industry-service-config", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert int(sent["type"]) == 1, sent
+        assert int(sent["jumpStatus"]) == 1, sent
+        assert sent["jumpUrl"] == jump_url, sent
+        assert sent["imageSelected"] == selected, sent
+        assert sent["imageUnselected"] == unselected, sent
+        assert sent["imageMobile"] == mobile, sent
+        assert int(sent["sort"]) == 9999, sent
+        assert not sent.get("parentId"), f"一级分类不应带上级: {sent}"
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,parent_id,jump_status,jump_url,image_selected,image_unselected,image_mobile,"
+            "sort,enabled_status from industry_service_config where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        service_id = int(created["id"])
+        assert int(created["type"]) == 1, created
+        assert int(created["enabled_status"]) == 1, f"新增产业服务默认应启用: {created}"
+        assert created["image_selected"] == selected and created["image_unselected"] == unselected, created
+        assert created["image_mobile"] == mobile, created
+
+        _, public = api.call("GET", "/gw/industry-service-config/list")
+        assert business_ok(public), public
+        roots = public.get("data") or []
+        target = [item for item in roots if str(item.get("id")) == str(service_id)]
+        assert target, f"官网产业服务列表未消费后台新增（sort 9999 应在末尾）: {[r.get('name') for r in roots]}"
+        assert target[0].get("jumpUrl") == jump_url, target[0]
+    finally:
+        if service_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from industry_service_config where id=%s", (service_id,))
             db.commit()
         db.close()
