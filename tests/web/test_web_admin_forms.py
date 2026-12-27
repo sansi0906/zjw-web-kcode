@@ -1396,6 +1396,8 @@ FINANCE_TYPE_ROUTE = "financeServer/financeProductType/index"
 FINANCE_PRODUCT_ROUTE = "financeServer/financeProductServer/index"
 BILLING_CONFIG_ROUTE = "priceInfo/billingConfig/index"
 IMPORT_RECORD_ROUTE = "priceInfo/importRecord/index"
+ROBOT_TYPE_ROUTE = "robot/type/index"
+ROBOT_INFO_ROUTE = "robot/manage/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -1429,6 +1431,36 @@ def _upload_image(page: Page, dialog, label: str, name: str = "autotest.png") ->
     uri = (body.get("data") or {}).get("uri")
     assert uri, f"上传未返回 uri: {body}"
     expect(item.locator(".el-upload-list__item-thumbnail").first).to_be_visible(timeout=15000)
+    return uri
+
+
+def _mp4() -> bytes:
+    """最小 mp4 容器（ftyp+free+mdat）。后端只按扩展名/大小收文件，不解析编码。"""
+    return (
+        b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41"
+        b"\x00\x00\x00\x08free"
+        b"\x00\x00\x00\x08mdat"
+    )
+
+
+def _upload_video(page: Page, dialog, label: str, name: str = "autotest.mp4") -> str:
+    """视频上传控件：走同一个 /sys/file/upload，成功后列表项出现、前端会另外截首帧。"""
+    item = _form_item(dialog, label)
+    file_input = item.locator('input[type="file"]').first
+    with page.expect_response(
+        lambda r: "/sys/file/upload" in r.url and r.request.method == "POST", timeout=60000
+    ) as info:
+        file_input.set_input_files(
+            files=[{"name": name, "mimeType": "video/mp4", "buffer": _mp4()}]
+        )
+    response = info.value
+    assert response.status == 200, f"视频上传 HTTP {response.status}: {response.text()[:300]}"
+    body = response.json()
+    assert business_ok(body), f"视频上传失败: {body}"
+    uri = (body.get("data") or {}).get("uri")
+    assert uri and uri.endswith(".mp4"), f"视频上传未返回 mp4 uri: {body}"
+    # 非图片上传控件 show-file-list=false，成功后由自定义行显示文件名
+    expect(item.locator("span.row1").first).to_be_visible(timeout=30000)
     return uri
 
 
@@ -2990,4 +3022,194 @@ def test_cost_import_template_and_invalid_parse(page: Page) -> None:
             cur.execute("delete from cost_import_error where record_id in (select id from cost_import_record where file_name like %s)", (f"{marker}%",))
             cur.execute("delete from cost_import_record where file_name like %s", (f"{marker}%",))
         db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-147 机器人：后台类型+信息新增->库内->官网列表/详情->停用下线")
+@case("PERM-147", module="管理后台关键表单", layer="flow")
+def test_robot_type_and_info_lifecycle(page: Page) -> None:
+    """机器人类型与机器人信息两级依赖：类型先入库，信息再引用；官网按 enabled=1 消费。
+
+    代码事实：`/robot-info/page` 的 SQL 只选 id/type_id/name/construction_scene/cover/enabled/
+    create_time，videoIntr/videoCover/productAdvantages 只能从详情接口读到，列表读不到。
+    视频字段 required，前端上传成功后还会异步截首帧写 videoCover，所以 videoCover 允许为空。
+    """
+    db = connect_db()
+    marker = _tag()
+    type_name = f"AUTOTEST_ROBOT_TYPE_{marker}"
+    info_name = f"AUTOTEST_ROBOT_{marker}"
+    scene = f"AUTOTEST施工场景{marker}"
+    advantage = f"AUTOTEST产品优势{marker}"
+    api = ChainApi()
+    type_id = None
+    info_id = None
+    try:
+        _login_manager(page)
+        _open_manager(page, ROBOT_TYPE_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        type_dialog = _dialog(page)
+        _fill_text(type_dialog, "类型名称", type_name)
+        _fill_number(type_dialog, "优先级", 3)
+        type_response, _ = _submit_form(page, type_dialog, "/robot-type", method="POST")
+        type_sent = type_response.request.post_data_json
+        assert type_sent["name"] == type_name, type_sent
+        assert int(type_sent["sort"]) == 3, type_sent
+
+        type_row = _wait_db_row(
+            db,
+            "select id,name,sort,enabled from robot_type where name=%s and deleted=0",
+            (type_name,),
+            lambda r: r["name"] == type_name,
+        )
+        type_id = int(type_row["id"])
+        assert int(type_row["sort"]) == 3 and int(type_row["enabled"]) == 1, type_row
+
+        _, gw_types = api.call("GET", "/gw/robot-type/list")
+        assert business_ok(gw_types), gw_types
+        assert any(str(item.get("id")) == str(type_id) for item in gw_types.get("data") or []), (
+            f"官网机器人类型未消费新增: {[i.get('name') for i in gw_types.get('data') or []][:8]}"
+        )
+
+        # 类型下拉在页面初始化时加载，重新进页面让新类型进入选项
+        _open_manager(page, ROBOT_INFO_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+        _fill_text(dialog, "机器人名称", info_name)
+        _select_option(page, dialog, "机器人类型", type_name)
+        _fill_textarea(dialog, "适用施工场景", scene)
+        editor = dialog.locator('[contenteditable="true"]').first
+        expect(editor).to_be_visible(timeout=15000)
+        editor.click()
+        page.keyboard.type(advantage)
+        cover = _upload_image(page, dialog, "上传封面图", "autotest-robot.png")
+        video = _upload_video(page, dialog, "上传视频", "autotest-robot.mp4")
+
+        info_response, _ = _submit_form(page, dialog, "/robot-info", method="POST")
+        sent = info_response.request.post_data_json
+        assert sent["name"] == info_name, sent
+        assert str(sent["typeId"]) == str(type_id), sent
+        assert sent["constructionScene"] == scene, sent
+        assert advantage in unquote(str(sent["productAdvantages"])), sent
+        assert sent["cover"] == cover, sent
+        assert str(sent["videoIntr"]).endswith(".mp4"), sent
+
+        info_row = _wait_db_row(
+            db,
+            "select id,type_id,name,construction_scene,product_advantages,cover,video_intr,"
+            "video_cover,enabled from robot_info where name=%s and deleted=0",
+            (info_name,),
+            lambda r: r["name"] == info_name,
+        )
+        info_id = int(info_row["id"])
+        assert str(info_row["type_id"]) == str(type_id), info_row
+        assert info_row["construction_scene"] == scene, info_row
+        assert advantage in unquote(info_row["product_advantages"] or ""), info_row
+        assert info_row["cover"] == cover and str(info_row["video_intr"]).endswith(".mp4"), info_row
+        assert int(info_row["enabled"]) == 1, info_row
+
+        # 后台列表：搜索到新机器人，类型列显示类型名
+        search = page.locator('input[placeholder*="机器人名称"]').first
+        expect(search).to_be_visible(timeout=15000)
+        search.fill(info_name)
+        page.get_by_role("button", name="查询", exact=True).click()
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
+        expect(row).to_be_visible(timeout=20000)
+        assert type_name in row.inner_text(), f"列表未显示类型名: {row.inner_text()[:200]}"
+
+        _, gw_page = api.call("GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1})
+        assert business_ok(gw_page), gw_page
+        hits = [x for x in gw_page["data"]["list"] if str(x["id"]) == str(info_id)]
+        assert hits, f"官网机器人列表未消费新增: {[x.get('name') for x in gw_page['data']['list']][:8]}"
+        assert hits[0]["typeName"] == type_name, hits[0]
+
+        _, gw_detail = api.call("GET", f"/gw/robot-info/{info_id}")
+        assert business_ok(gw_detail), gw_detail
+        detail = gw_detail["data"]
+        assert detail["videoIntr"] == info_row["video_intr"], detail
+        assert advantage in unquote(detail["productAdvantages"] or ""), detail
+        assert detail["constructionScene"] == scene, detail
+
+        # 列表停用 -> 官网 enabled=1 不再返回，详情仍按 id 可直接访问（当前实现不做启用校验）
+        _enable_row_switch(page, info_name, f"/robot-info/{info_id}/0")
+        off_row = db_row(db, "select enabled from robot_info where id=%s", (info_id,))
+        assert int(off_row["enabled"]) == 0, off_row
+        _, gw_after = api.call("GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1})
+        assert not [x for x in gw_after["data"]["list"] if str(x["id"]) == str(info_id)], (
+            f"停用后官网列表不应再返回: {gw_after['data']['list']}"
+        )
+    finally:
+        token = None
+        try:
+            token = api.login()
+        except Exception:  # noqa: BLE001 - 清理失败不掩盖用例结论
+            token = None
+        if token:
+            if info_id is not None:
+                api.call("PUT", f"/robot-info/{info_id}/0", token=token)
+                api.call("DELETE", f"/robot-info/{info_id}", token=token)
+            if type_id is not None:
+                api.call("PUT", f"/robot-type/{type_id}/0", token=token)
+                api.call("DELETE", f"/robot-type/{type_id}", token=token)
+        with db.cursor() as cur:
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_{marker}%",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_{marker}%",))
+        db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-148 机器人信息：必填与空富文本只做前端拦截（零写入）")
+@case("PERM-148", module="管理后台关键表单", layer="flow")
+def test_robot_info_required_guards(page: Page) -> None:
+    """机器人信息 6 个必填项（名称/类型/场景/产品优势/封面/视频）未满足时不发 POST、库内不新增。
+
+    产品优势是 wangEditor，清空后值为 `<p><br></p>`，自定义 validator 会抛「请输入产品优势」，
+    与默认 required 文案不同，两条都要覆盖。
+    """
+    db = connect_db()
+    posts: list[str] = []
+    try:
+        before = db_row(db, "select count(*) as total from robot_info where deleted=0")
+        page.on(
+            "request",
+            lambda request: posts.append(request.url)
+            if request.method == "POST" and request.url.rstrip("/").endswith("/robot-info")
+            else None,
+        )
+        _login_manager(page)
+        _open_manager(page, ROBOT_INFO_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        dialog.get_by_role("button", name="确定", exact=True).click()
+        errors = dialog.locator(".el-form-item__error")
+        expect(errors.first).to_be_visible(timeout=15000)
+        texts = [t.strip() for t in errors.all_inner_texts() if t.strip()]
+        assert len(texts) >= 4, f"空表单应至少提示 4 条必填: {texts}"
+        assert any("机器人名称" in t or "名称不能为空" in t for t in texts), texts
+        assert any("机器人类型" in t for t in texts), texts
+        assert any("适用施工场景" in t for t in texts), texts
+        expect(dialog).to_be_visible()
+
+        # 富文本填了再清空 -> 值为 <p><br></p>，走自定义 validator
+        editor = dialog.locator('[contenteditable="true"]').first
+        expect(editor).to_be_visible(timeout=15000)
+        editor.click()
+        page.keyboard.type("AUTOTEST草稿")
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Delete")
+        dialog.get_by_role("button", name="确定", exact=True).click()
+        expect(dialog.get_by_text("请输入产品优势")).to_be_visible(timeout=15000)
+        expect(dialog).to_be_visible()
+
+        assert not posts, f"必填未满足不应发起提交: {posts}"
+        after = db_row(db, "select count(*) as total from robot_info where deleted=0")
+        assert after["total"] == before["total"], f"校验拦截不应新增记录: {before} -> {after}"
+
+        dialog.get_by_role("button", name="关闭页面", exact=True).click()
+        expect(dialog).to_be_hidden(timeout=15000)
+    finally:
         db.close()
