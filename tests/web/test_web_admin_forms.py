@@ -1385,6 +1385,8 @@ BRAND_ROUTE = "productConfiguration/brandManagement/index"
 BANNER_ROUTE = "operationService/bannerManagement/index"
 CATEGORY_ROUTE = "productConfiguration/categoryConfiguration/index"
 LABEL_ROUTE = "productConfiguration/labelConfiguration/index"
+DEMO_ENTERPRISE_ROUTE = "intelligentConstructionRelease/demonstrationEnterprise/index"
+TECH_PRODUCT_ROUTE = "intelligentConstructionRelease/newTechnologyAndProduct/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -2041,5 +2043,164 @@ def test_label_config_form_to_consumer(page: Page) -> None:
         if tag_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from tag_info where id=%s", (tag_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-136 示范企业：后台新增->接口->库->官网示范企业分页")
+@case("PERM-136", module="管理后台关键表单", layer="flow")
+def test_demonstration_enterprise_form_to_public(page: Page) -> None:
+    """新增默认启用，官网只取 status=1，按 keyword 模糊匹配企业名称。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST示范企业{tag[-6:]}"
+    url = f"https://autotest.local/enterprise/{tag}"
+    enterprise_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, DEMO_ENTERPRISE_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "企业名称", name)
+        cover = _upload_image(page, dialog, "企业LOGO")
+        _fill_text(dialog, "介绍链接", url)
+        _fill_number(dialog, "优先级", 4)
+
+        response, payload = _submit_form(page, dialog, "/demonstration-enterprise", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["coverImg"] == cover, sent
+        assert sent["url"] == url, sent
+        assert int(sent["sort"]) == 4, sent
+        assert int(sent["status"]) == 1, f"新增默认应启用: {sent}"
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,cover_img,url,sort,status from demonstration_enterprise where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        enterprise_id = int(created["id"])
+        assert int(created["status"]) == 1, created
+        assert int(created["sort"]) == 4, created
+        assert created["url"] == url, created
+
+        _, public = api.call(
+            "GET", "/gw/demonstration-enterprise/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert business_ok(public), public
+        items = (public.get("data") or {}).get("list") or []
+        assert [it for it in items if it.get("name") == name and it.get("coverImg") == cover], (
+            f"官网示范企业分页未消费后台新增: {items}"
+        )
+
+        # 官网 SimpleOut 不含 id，用启停接口证明 status 过滤真实生效
+        token = api.login()
+        _, disabled = api.call("PUT", f"/demonstration-enterprise/{enterprise_id}/0", token=token)
+        assert business_ok(disabled), disabled
+        _wait_db_row(
+            db,
+            "select id,status from demonstration_enterprise where id=%s",
+            (enterprise_id,),
+            lambda r: int(r["status"]) == 0,
+        )
+        _, public_off = api.call(
+            "GET", "/gw/demonstration-enterprise/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert business_ok(public_off), public_off
+        assert not ((public_off.get("data") or {}).get("list") or []), (
+            f"停用后官网仍返回: {public_off.get('data')}"
+        )
+
+        _, back = api.call("PUT", f"/demonstration-enterprise/{enterprise_id}/1", token=token)
+        assert business_ok(back), back
+        _, public_on = api.call(
+            "GET", "/gw/demonstration-enterprise/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert (public_on.get("data") or {}).get("list"), f"重新启用后官网应再次返回: {public_on.get('data')}"
+    finally:
+        if enterprise_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from demonstration_enterprise where id=%s", (enterprise_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-137 新技术新产品：后台新增->接口->库->官网技术产品分页")
+@case("PERM-137", module="管理后台关键表单", layer="flow")
+def test_technology_product_form_to_public(page: Page) -> None:
+    """新增默认启用，官网只取 status=1 并按 sort 升序、同序按 id 倒序。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST新技术{tag[-6:]}"
+    url = f"https://autotest.local/tech/{tag}"
+    product_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, TECH_PRODUCT_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "技术/产品名称", name)
+        cover = _upload_image(page, dialog, "封面图片")
+        _fill_text(dialog, "文章链接", url)
+        _fill_number(dialog, "优先级", 6)
+
+        response, payload = _submit_form(page, dialog, "/technology-product", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["coverImg"] == cover, sent
+        assert sent["url"] == url, sent
+        assert int(sent["sort"]) == 6, sent
+        assert int(sent["status"]) == 1, f"新增默认应启用: {sent}"
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,cover_img,url,sort,status from news_technology_product where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        product_id = int(created["id"])
+        assert int(created["status"]) == 1, created
+        assert created["cover_img"] == cover, created
+
+        _, public = api.call(
+            "GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert business_ok(public), public
+        items = (public.get("data") or {}).get("list") or []
+        assert [it for it in items if it.get("name") == name and it.get("coverImg") == cover], (
+            f"官网新技术新产品分页未消费后台新增: {items}"
+        )
+
+        token = api.login()
+        _, disabled = api.call("PUT", f"/technology-product/{product_id}/0", token=token)
+        assert business_ok(disabled), disabled
+        _wait_db_row(
+            db,
+            "select id,status from news_technology_product where id=%s",
+            (product_id,),
+            lambda r: int(r["status"]) == 0,
+        )
+        _, public_off = api.call(
+            "GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name}
+        )
+        assert business_ok(public_off), public_off
+        assert not ((public_off.get("data") or {}).get("list") or []), (
+            f"停用后官网仍返回: {public_off.get('data')}"
+        )
+    finally:
+        if product_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from news_technology_product where id=%s", (product_id,))
             db.commit()
         db.close()
