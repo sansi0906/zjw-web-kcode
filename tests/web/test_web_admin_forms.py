@@ -1388,6 +1388,7 @@ LABEL_ROUTE = "productConfiguration/labelConfiguration/index"
 DEMO_ENTERPRISE_ROUTE = "intelligentConstructionRelease/demonstrationEnterprise/index"
 TECH_PRODUCT_ROUTE = "intelligentConstructionRelease/newTechnologyAndProduct/index"
 INDUSTRY_SERVICE_ROUTE = "operationService/industryServiceManagement/index"
+COMMON_PROBLEM_ROUTE = "intelligentConstructionRelease/enterpriseDeclaration/commonProblem/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -2270,5 +2271,114 @@ def test_industry_service_form_to_public(page: Page) -> None:
         if service_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from industry_service_config where id=%s", (service_id,))
+            db.commit()
+        db.close()
+
+
+def _upload_file(
+    page: Page,
+    dialog,
+    label: str,
+    name: str = "autotest.pdf",
+    content: bytes = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n",
+) -> None:
+    """非图片附件上传：控件不显示缩略图，上传成功后下方会出现文件名。附件白名单为 pdf/doc/xls/zip 类。"""
+    item = _form_item(dialog, label)
+    file_input = item.locator('input[type="file"]').first
+    with page.expect_response(
+        lambda r: "/sys/file/upload" in r.url and r.request.method == "POST", timeout=30000
+    ) as info:
+        file_input.set_input_files(files=[{"name": name, "mimeType": "text/plain", "buffer": content}])
+    response = info.value
+    assert response.status == 200, f"附件上传 HTTP {response.status}: {response.text()[:300]}"
+    body = response.json()
+    assert business_ok(body), f"附件上传失败: {body}"
+    expect(item.get_by_text(name).first).to_be_visible(timeout=15000)
+
+
+def _select_multi_first(page: Page, dialog, label: str) -> str:
+    """多选下拉：选第一个选项后按 Esc 收起面板，返回选项文本。"""
+    item = _form_item(dialog, label)
+    item.locator(".el-select").first.click()
+    option = page.locator(".el-select-dropdown:visible .el-select-dropdown__item").first
+    expect(option).to_be_visible(timeout=15000)
+    text = (option.inner_text() or "").strip()
+    option.click()
+    page.keyboard.press("Escape")
+    expect(item.locator(".el-tag, .el-select__tags-text").first).to_be_visible(timeout=10000)
+    return text
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-139 常见问题：后台新增->接口->库->官网 FAQ 分页与状态参数")
+@case("PERM-139", module="管理后台关键表单", layer="flow")
+def test_common_problem_form_to_public(page: Page) -> None:
+    """新增 status 默认 0；官网 gw 按 keyWords 模糊匹配标题，type=1 只取启用项。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    title = f"AUTOTEST常见问题{tag[-6:]}"
+    answer = f"AUTOTEST答案{tag}"
+    problem_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, COMMON_PROBLEM_ROUTE)
+        page.get_by_role("button", name="新增常见问题", exact=True).click()
+        dialog = _dialog(page)
+
+        project_text = _select_multi_first(page, dialog, "项目名称")
+        assert project_text, "项目名称下拉没有可选项目"
+        _fill_text(dialog, "问题标题", title)
+
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(answer)
+
+        _upload_file(page, dialog, "问题附件")
+        _fill_text(dialog, "排序", "3")
+
+        response, payload = _submit_form(page, dialog, "/common-problem", method="POST")
+        sent = response.request.post_data_json
+        assert sent["commonProblemsTitle"] == title, sent
+        assert answer in unquote(sent["commonProblemsQuestions"]), sent
+        assert sent.get("projectCaseIds"), f"项目名称必填，应带上案例 id: {sent}"
+        assert sent.get("commonProblemsAttachment"), f"附件必填，应带上上传结果: {sent}"
+        assert int(sent["sort"]) == 3, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,common_problems_title,common_problems_questions,project_case_ids,sort,status "
+            "from common_problems where common_problems_title=%s and deleted=0",
+            (title,),
+            lambda r: r["common_problems_title"] == title,
+        )
+        problem_id = int(created["id"])
+        assert int(created["status"]) == 0, f"后台新增常见问题默认未启用: {created}"
+        assert answer in unquote(str(created["common_problems_questions"])), (
+            f"富文本答案落库应为 URL 编码 HTML（与新闻正文一致）: {created}"
+        )
+        assert created["project_case_ids"], created
+        assert int(created["sort"]) == 3, created
+
+        _, public = api.call(
+            "GET", "/gw/common-problem/page", params={"page": 1, "limit": 10, "keyWords": title}
+        )
+        assert business_ok(public), public
+        data = public.get("data") or {}
+        ids = [str(item.get("id")) for item in (data.get("list") or [])]
+        assert str(problem_id) in ids, f"官网 FAQ 分页未消费后台新增: {data}"
+
+        _, enabled_only = api.call(
+            "GET", "/gw/common-problem/page", params={"page": 1, "limit": 10, "keyWords": title, "type": 1}
+        )
+        assert business_ok(enabled_only), enabled_only
+        enabled_ids = [str(item.get("id")) for item in ((enabled_only.get("data") or {}).get("list") or [])]
+        assert str(problem_id) not in enabled_ids, f"type=1 只应返回启用项，却含未启用记录: {enabled_ids}"
+    finally:
+        if problem_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from common_problems where id=%s", (problem_id,))
             db.commit()
         db.close()
