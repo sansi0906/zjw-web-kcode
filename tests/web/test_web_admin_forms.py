@@ -1383,6 +1383,8 @@ DEMO_PROJECT_ROUTE = "intelligentConstructionRelease/demonstrationProject/index"
 UNIT_ROUTE = "productConfiguration/unitConfiguration/index"
 BRAND_ROUTE = "productConfiguration/brandManagement/index"
 BANNER_ROUTE = "operationService/bannerManagement/index"
+CATEGORY_ROUTE = "productConfiguration/categoryConfiguration/index"
+LABEL_ROUTE = "productConfiguration/labelConfiguration/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -1451,7 +1453,9 @@ def _select_tab(page: Page, text: str) -> None:
     expect(tab).to_be_visible(timeout=20000)
     if "active" not in (tab.get_attribute("class") or ""):
         with page.expect_response(
-            lambda r: r.request.method == "GET" and "/page" in urlparse(r.url).path, timeout=30000
+            lambda r: r.request.method == "GET"
+            and (urlparse(r.url).path.endswith("/page") or urlparse(r.url).path.endswith("/tree")),
+            timeout=30000,
         ):
             tab.click()
     expect(
@@ -1908,5 +1912,134 @@ def test_banner_form_to_public(page: Page) -> None:
         if banner_id is not None:
             with db.cursor() as cur:
                 cur.execute("delete from banner_config where id=%s", (banner_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-134 类目配置：后台新增一级类别->接口->库->发布侧类目树消费")
+@case("PERM-134", module="管理后台关键表单", layer="flow")
+def test_category_config_form_to_consumer(page: Page) -> None:
+    """一级类别 parentId 为空、level=1、catType=1 且必须带普通/高亮图标。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST类别{tag[-6:]}"
+    description = f"AUTOTEST类别描述{tag}"
+    category_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, CATEGORY_ROUTE)
+        _select_tab(page, "设备出售")
+        page.get_by_role("button", name="新增分类", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "名称", name)
+        _select_option(page, dialog, "类型", "类别")
+        icon = _upload_image(page, dialog, "普通图标")
+        light_icon = _upload_image(page, dialog, "高亮图标")
+        _fill_number(dialog, "优先级", 7)
+        _fill_textarea(dialog, "描述", description)
+
+        response, payload = _submit_form(page, dialog, "/category", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["type"] == "equipment", f"type 应取当前 tab 的 key: {sent}"
+        assert sent["catType"] == "1", sent
+        assert int(sent["sort"]) == 7, sent
+        assert sent["icon"] == icon and sent["lightIcon"] == light_icon, sent
+        assert sent["description"] == description, sent
+        assert not sent.get("parentId"), f"一级类别不应带上级: {sent}"
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,cat_type,level,parent_id,sort,icon,light_icon from category "
+            "where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        category_id = int(created["id"])
+        assert created["cat_type"] == "1", created
+        assert int(created["level"]) == 1, f"无上级应落在第 1 级: {created}"
+        assert created["parent_id"] in (None, "", 0, "0"), created
+        assert created["icon"] == icon and created["light_icon"] == light_icon, created
+
+        token = api.login()
+        _, consumed = api.call("GET", f"/category/tree/{created['type']}", token=token)
+        assert business_ok(consumed), consumed
+        found: list[str] = []
+
+        def _walk(nodes: list[dict]) -> None:
+            for node in nodes or []:
+                found.append(str(node.get("id")))
+                _walk(node.get("children") or [])
+
+        _walk(consumed.get("data") or [])
+        assert str(category_id) in found, f"发布侧类目树未消费后台新增: {found[:20]}"
+    finally:
+        if category_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from category where id=%s", (category_id,))
+            db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-135 标签配置：后台新增->接口->库->发布侧按类型取标签")
+@case("PERM-135", module="管理后台关键表单", layer="flow")
+def test_label_config_form_to_consumer(page: Page) -> None:
+    """标签名称前端限 6 字，字体色/背景色默认值直接提交即可，新增后 /tag/list/{type} 可取到。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AT{tag[-4:]}"
+    font_color = "#FF0000"
+    background_color = "#E6F7FF"
+    tag_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, LABEL_ROUTE)
+        _select_tab(page, "设备出售")
+        page.get_by_role("button", name="添加", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "标签名称", name)
+        _fill_number(dialog, "优先级", 2)
+        _fill_text(dialog, "标签颜色", font_color)
+        _fill_text(dialog, "背景标签颜色", background_color)
+
+        response, payload = _submit_form(page, dialog, "/tag", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["type"] == "equipment", f"type 应取当前 tab 的 key: {sent}"
+        assert int(sent["sort"]) == 2, sent
+        assert sent["fontColor"] == font_color, sent
+        assert sent["backgroundColor"] == background_color, sent
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,sort,font_color,background_color from tag_info where name=%s and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        tag_id = int(created["id"])
+        assert created["type"] == "equipment", created
+        assert int(created["sort"]) == 2, created
+        assert created["font_color"] == font_color, created
+        assert created["background_color"] == background_color, created
+
+        token = api.login()
+        _, consumed = api.call("GET", f"/tag/list/{created['type']}", token=token)
+        assert business_ok(consumed), consumed
+        ids = [str(item.get("id")) for item in (consumed.get("data") or [])]
+        assert str(tag_id) in ids, f"发布侧标签未消费后台新增: {consumed.get('data')}"
+    finally:
+        if tag_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from tag_info where id=%s", (tag_id,))
             db.commit()
         db.close()
