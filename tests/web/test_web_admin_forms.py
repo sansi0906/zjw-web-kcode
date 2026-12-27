@@ -3213,3 +3213,562 @@ def test_robot_info_required_guards(page: Page) -> None:
         expect(dialog).to_be_hidden(timeout=15000)
     finally:
         db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-149 机器人类型：被存活机器人引用时删除被拒，解除引用后可删")
+@case("PERM-149", module="管理后台关键表单", layer="flow")
+def test_robot_type_delete_blocked_when_in_use(page: Page) -> None:
+    """`RobotTypeServiceImpl.delete` 有两道校验：必须是 `enabled=0`，且不能有机器人引用该类型。
+
+    引用校验走 `robotInfoDao.lambdaQuery().in(typeId, ids).exists()`，带逻辑删除条件，
+    所以信息置 `deleted=1` 后校验放行。后台删除是先弹 `确定进行删除操作?` 再发 DELETE。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    type_name = f"AUTOTEST_ROBOT_TYPE_{marker}_U"
+    info_name = f"AUTOTEST_ROBOT_{marker}_U"
+    type_id = None
+    info_id = None
+    try:
+        token = api.login()
+        _, created = api.call("POST", "/robot-type", token=token, json_body={"name": type_name, "sort": 3})
+        assert business_ok(created), created
+        _, types = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": type_name})
+        type_id = int(types["data"]["list"][0]["id"])
+
+        mp4 = _mp4()
+        _, cover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.png", _png(), "image/png")})
+        _, video = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.mp4", mp4, "video/mp4")})
+        _, info = api.call("POST", "/robot-info", token=token, json_body={
+            "name": info_name, "typeId": type_id, "constructionScene": f"AUTOTEST场景{marker}",
+            "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
+            "cover": cover["data"]["uri"], "videoIntr": video["data"]["uri"],
+        })
+        assert business_ok(info), info
+        _, infos = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": info_name})
+        info_id = int(infos["data"]["list"][0]["id"])
+
+        _login_manager(page)
+        _open_manager(page, ROBOT_TYPE_ROUTE)
+
+        def search_type() -> Any:
+            field = page.locator('input[placeholder*="类型名称"]').first
+            expect(field).to_be_visible(timeout=15000)
+            field.fill(type_name)
+            page.get_by_role("button", name="查询", exact=True).click()
+            row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=type_name).first
+            expect(row).to_be_visible(timeout=20000)
+            return row
+
+        def click_delete(row) -> Any:
+            # deleteUrl 本身以 '/' 结尾，hooks 再拼 '/' + key，实际 URL 是 /robot-type//{id}
+            with page.expect_response(
+                lambda r: r.request.method == "DELETE" and "robot-type" in r.url
+            ) as info:
+                row.get_by_role("button", name="删除", exact=True).click()
+                box = page.locator(".el-message-box").first
+                expect(box).to_be_visible(timeout=15000)
+                assert "确定进行删除操作" in box.inner_text(), box.inner_text()
+                box.get_by_role("button", name="确定", exact=True).click()
+            return info.value
+
+        # 1) 被引用：删除被拒，类型仍在。删除按钮 v-if="!row.enabled"，必须先停用
+        _enable_row_switch(page, type_name, f"/robot-type/{type_id}/0")
+        off = db_row(db, "select enabled from robot_type where id=%s", (type_id,))
+        assert int(off["enabled"]) == 0, off
+        rejected = click_delete(search_type())
+        rejected_body = rejected.json()
+        assert rejected_body.get("code") != 0, f"被引用仍删除成功: {rejected_body}"
+        assert "正在使用" in (rejected_body.get("msg") or ""), f"拒绝文案异常: {rejected_body}"
+        expect(page.locator(".el-message--error").filter(has_text="正在使用")).to_be_visible(timeout=15000)
+        still = db_row(db, "select id,deleted,enabled from robot_type where id=%s", (type_id,))
+        assert int(still["deleted"]) == 0, f"被拒后类型不应被删除: {still}"
+
+        # 2) 转机器人管理，停用并删除信息，解除引用（全程 UI，避免 API 重登踢掉浏览器 token）
+        _open_manager(page, ROBOT_INFO_ROUTE)
+        info_field = page.locator('input[placeholder*="机器人名称"]').first
+        expect(info_field).to_be_visible(timeout=15000)
+        info_field.fill(info_name)
+        page.get_by_role("button", name="查询", exact=True).click()
+        info_row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
+        expect(info_row).to_be_visible(timeout=20000)
+        _enable_row_switch(page, info_name, f"/robot-info/{info_id}/0")
+        info_row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
+        expect(info_row).to_be_visible(timeout=20000)
+        with page.expect_response(
+            lambda r: r.request.method == "DELETE" and "/robot-info/" in r.url
+        ) as info_delete:
+            info_row.get_by_role("button", name="删除", exact=True).click()
+            info_box = page.locator(".el-message-box").first
+            expect(info_box).to_be_visible(timeout=15000)
+            info_box.get_by_role("button", name="确定", exact=True).click()
+        assert business_ok(info_delete.value.json()), info_delete.value.text()[:300]
+        assert db_row(db, "select deleted from robot_info where id=%s", (info_id,))["deleted"] == 1
+        info_id = None
+
+        # 3) 回类型页删除，引用已解除应放行
+        _open_manager(page, ROBOT_TYPE_ROUTE)
+        passed = click_delete(search_type())
+        assert business_ok(passed.json()), f"解除引用后仍删不掉: {passed.text()[:300]}"
+        gone = db_row(db, "select id,deleted from robot_type where id=%s", (type_id,))
+        assert int(gone["deleted"]) == 1, f"类型应被逻辑删除: {gone}"
+        type_id = None
+    finally:
+        with db.cursor() as cur:
+            if info_id is not None:
+                cur.execute("delete from robot_info where id=%s", (info_id,))
+            if type_id is not None:
+                cur.execute("delete from robot_type where id=%s", (type_id,))
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_{marker}_U",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_{marker}_U",))
+        db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-150 机器人列表：名称/类型/状态/发布日期四条件组合筛选与 gw 过滤一致")
+@case("PERM-150", module="管理后台关键表单", layer="flow")
+def test_robot_list_filter_combinations(page: Page) -> None:
+    """`RobotInfoDao.page` 的四个 `<if>` 都要真正生效：name 模糊、typeId 精确、enabled 精确、创建时间区间。
+
+    造两条对照数据：A（T1，启用）、B（T2，停用），逐条件与组合断言命中集合，
+    再对 gw 侧同参查询做一致性校验（gw 复用同一个 page，只是不强制 enabled）。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    type_a = f"AUTOTEST_ROBOT_TYPE_A{marker}_U"
+    type_b = f"AUTOTEST_ROBOT_TYPE_B{marker}_U"
+    info_a = f"AUTOTEST_ROBOT_A{marker}_U"
+    info_b = f"AUTOTEST_ROBOT_B{marker}_U"
+    ids: dict[str, int] = {}
+    try:
+        token = api.login()
+        for key, tname in (("ta", type_a), ("tb", type_b)):
+            assert business_ok(api.call("POST", "/robot-type", token=token,
+                                        json_body={"name": tname, "sort": 5})[1])
+            _, page_rows = api.call("GET", "/robot-type/page", token=token,
+                                    params={"page": 1, "limit": 10, "name": tname})
+            ids[key] = int(page_rows["data"]["list"][0]["id"])
+
+        _, cover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.png", _png(), "image/png")})
+        _, video = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
+        for key, iname, tid in (("a", info_a, ids["ta"]), ("b", info_b, ids["tb"])):
+            assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
+                "name": iname, "typeId": tid, "constructionScene": f"AUTOTEST场景{marker}",
+                "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
+                "cover": cover["data"]["uri"], "videoIntr": video["data"]["uri"],
+            })[1])
+            _, rows = api.call("GET", "/robot-info/page", token=token,
+                               params={"page": 1, "limit": 10, "name": iname})
+            ids[key] = int(rows["data"]["list"][0]["id"])
+        assert business_ok(api.call("PUT", f"/robot-info/{ids['b']}/0", token=token)[1])
+
+        _login_manager(page)
+        _open_manager(page, ROBOT_INFO_ROUTE)
+        name_field = page.locator('input[placeholder*="机器人名称"]').first
+        expect(name_field).to_be_visible(timeout=15000)
+
+        def pick(item_label: str, option_text: str) -> None:
+            """类型下拉选项在页面初始化后异步加载，偶尔第一次打开还是空面板；带上诊断重试。"""
+            item = page.locator(".el-form-item").filter(has_text=item_label).first
+            seen: list[str] = []
+            for _ in range(3):
+                expect(page.locator(".el-loading-mask:visible")).to_have_count(0, timeout=15000)
+                item.locator(".el-select").first.click()
+                dropdown = page.locator(".el-select-dropdown:visible").first
+                option = dropdown.locator(".el-select-dropdown__item").filter(has_text=option_text).first
+                try:
+                    expect(option).to_be_visible(timeout=4000)
+                except AssertionError:
+                    seen = page.locator(".el-select-dropdown:visible .el-select-dropdown__item").all_inner_texts()
+                    page.keyboard.press("Escape")
+                    continue
+                option.click()
+                return
+            raise AssertionError(f"下拉中未出现选项: {item_label} -> {option_text}; 可见选项={seen}")
+
+        def query(wait_name: str | None = None) -> list[str]:
+            with page.expect_response(
+                lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
+            ) as info:
+                page.get_by_role("button", name="查询", exact=True).click()
+            payload = info.value.json()
+            assert business_ok(payload), payload
+            rows = [r.inner_text() for r in page.locator(".el-table__body-wrapper tbody tr").all()]
+            if wait_name is not None:
+                assert any(wait_name in r for r in rows), f"表格未出现预期行: {rows}"
+            return rows
+
+        def reset() -> None:
+            with page.expect_response(
+                lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
+            ):
+                page.get_by_role("button", name="重置", exact=True).click()
+
+        # 1) 名称模糊：只命中 A
+        name_field.fill(info_a)
+        rows = query(info_a)
+        assert any(info_a in r for r in rows) and not any(info_b in r for r in rows), rows
+        query_url = ""
+        # 2) 类型过滤：T1 只命中 A
+        reset()
+        pick("机器人类型", type_a)
+        rows = query(info_a)
+        assert any(info_a in r for r in rows) and not any(info_b in r for r in rows), rows
+
+        # 3) 状态过滤：停用只命中 B
+        reset()
+        pick("状态", "停用")
+        rows = query(info_b)
+        assert any(info_b in r for r in rows) and not any(info_a in r for r in rows), rows
+
+        # 4) 组合：T2 + 正常 => 两条都不在（B 已停用，A 属 T1）
+        reset()
+        pick("机器人类型", type_b)
+        pick("状态", "正常")
+        with page.expect_response(
+            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
+        ) as combo:
+            page.get_by_role("button", name="查询", exact=True).click()
+        combo_rows = [r.inner_text() for r in page.locator(".el-table__body-wrapper tbody tr").all()]
+        combo_url = combo.value.request.url
+        assert f"typeId={ids['tb']}" in combo_url and "enabled=1" in combo_url, combo_url
+        assert not any(info_a in r or info_b in r for r in combo_rows), combo_rows
+
+        # 5) 发布时间区间：今天创建的两条都能命中 A
+        reset()
+        date_item = page.locator(".el-form-item").filter(has_text="发布时间").first
+        ranges = date_item.locator(".el-range-input")
+        today = time.strftime("%Y-%m-%d")
+        ranges.nth(0).click()
+        ranges.nth(0).fill(today)
+        ranges.nth(1).fill(today)
+        page.keyboard.press("Enter")
+        with page.expect_response(
+            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
+        ) as dated:
+            page.get_by_role("button", name="查询", exact=True).click()
+        dated_url = dated.value.request.url
+        assert "createTimeStart" in dated_url and "createTimeEnd" in dated_url, dated_url
+        dated_rows = [r.inner_text() for r in page.locator(".el-table__body-wrapper tbody tr").all()]
+        assert any(info_a in r for r in dated_rows), f"当天区间应命中新建数据: {dated_rows}"
+
+        # 6) gw 一致性：同参只含 A；不带 enabled 时能查到停用的 B
+        _, gw_a = api.call("GET", "/gw/robot-info/page",
+                           params={"page": 1, "limit": 20, "typeId": ids["ta"], "enabled": 1})
+        names = [x["name"] for x in gw_a["data"]["list"]]
+        assert info_a in names and info_b not in names, names
+        _, gw_b = api.call("GET", "/gw/robot-info/page",
+                           params={"page": 1, "limit": 20, "name": info_b})
+        assert any(x["name"] == info_b for x in gw_b["data"]["list"]), gw_b["data"]["list"]
+    finally:
+        with db.cursor() as cur:
+            for key in ("a", "b"):
+                if key in ids:
+                    cur.execute("delete from robot_info where id=%s", (ids[key],))
+            for key in ("ta", "tb"):
+                if key in ids:
+                    cur.execute("delete from robot_type where id=%s", (ids[key],))
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_%{marker}_U",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
+        db.commit()
+        db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-151 机器人编辑/详情回显：videoCover 保留与后台→接口→库→官网联动")
+@case("PERM-151", module="管理后台关键表单", layer="flow")
+def test_robot_info_edit_and_detail_echo(page: Page) -> None:
+    """`GET /robot-info/{id}` 是全量出参（含 productAdvantages/videoIntr/videoCover），
+    列表 page 只 select 部分列；编辑保存走整表回传，未换视频时 video_cover 必须原值保留。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    type_name = f"AUTOTEST_ROBOT_TYPE_EDIT{marker}_U"
+    info_name = f"AUTOTEST_ROBOT_EDIT{marker}_U"
+    scene_old = f"AUTOTEST原场景{marker}"
+    scene_new = f"AUTOTEST改后场景{marker}"
+    adv = f"<p>AUTOTEST优势{marker}</p>"
+    ids: dict[str, int] = {}
+    try:
+        token = api.login()
+        assert business_ok(api.call("POST", "/robot-type", token=token,
+                                    json_body={"name": type_name, "sort": 5})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token,
+                            params={"page": 1, "limit": 10, "name": type_name})
+        ids["type"] = int(tpage["data"]["list"][0]["id"])
+        _, cover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.png", _png(), "image/png")})
+        _, video = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
+        _, vcover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest_vc.png", _png(), "image/png")})
+        cover_uri = cover["data"]["uri"]
+        video_uri = video["data"]["uri"]
+        vcover_uri = vcover["data"]["uri"]
+        assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
+            "name": info_name, "typeId": ids["type"], "constructionScene": scene_old,
+            "productAdvantages": adv, "cover": cover_uri, "videoIntr": video_uri,
+            "videoCover": vcover_uri,
+        })[1])
+        _, irows = api.call("GET", "/robot-info/page", token=token,
+                            params={"page": 1, "limit": 10, "name": info_name})
+        ids["info"] = int(irows["data"]["list"][0]["id"])
+
+        # 数据层基线：列表 page 不返回正文类字段，详情才全量
+        listed = irows["data"]["list"][0]
+        assert listed["productAdvantages"] is None and listed["videoCover"] is None, listed
+        _, detail = api.call("GET", f"/robot-info/{ids['info']}", token=token)
+        assert detail["data"]["videoCover"] == vcover_uri, detail["data"]
+        assert detail["data"]["productAdvantages"] == adv, detail["data"]
+
+        _login_manager(page)
+        _open_manager(page, ROBOT_INFO_ROUTE)
+        name_field = page.locator('input[placeholder*="机器人名称"]').first
+        expect(name_field).to_be_visible(timeout=15000)
+        name_field.fill(info_name)
+        with page.expect_response(
+            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
+        ):
+            page.get_by_role("button", name="查询", exact=True).click()
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
+        expect(row).to_be_visible(timeout=15000)
+
+        def form_item(scope, label: str):
+            return scope.locator(".el-form-item").filter(has_text=label).first
+
+        # 1) 详情弹窗：六个字段回显、只读、无确定按钮
+        row.get_by_role("button", name="详情", exact=True).click()
+        info_dlg = page.locator(".el-dialog:visible").filter(has_text="机器人详情").first
+        expect(info_dlg).to_be_visible(timeout=15000)
+        expect(form_item(info_dlg, "机器人名称")).to_contain_text(info_name)
+        expect(form_item(info_dlg, "机器人类型")).to_contain_text(type_name)
+        expect(form_item(info_dlg, "适用施工场景")).to_contain_text(scene_old)
+        expect(form_item(info_dlg, "产品优势")).to_contain_text(f"AUTOTEST优势{marker}")
+        expect(form_item(info_dlg, "上传封面图").locator("img")).to_have_count(1)
+        expect(form_item(info_dlg, "上传视频")).to_contain_text("autotest.mp4")
+        footer_text = info_dlg.locator(".el-dialog__footer").inner_text()
+        assert "关闭页面" in footer_text and "确定" not in footer_text, footer_text
+        info_dlg.get_by_role("button", name="关闭页面", exact=True).click()
+        expect(info_dlg).to_be_hidden(timeout=15000)
+
+        # 2) 编辑弹窗：回显同源，只改场景后保存
+        row.get_by_role("button", name="编辑", exact=True).click()
+        edit_dlg = page.locator(".el-dialog:visible").filter(has_text="机器人编辑").first
+        expect(edit_dlg).to_be_visible(timeout=15000)
+        scene_box = form_item(edit_dlg, "适用施工场景").locator("textarea").first
+        expect(scene_box).to_have_value(scene_old)
+        scene_box.fill(scene_new)
+        with page.expect_response(
+            lambda r: "/robot-info" in r.url and r.request.method == "PUT"
+        ) as saved:
+            edit_dlg.get_by_role("button", name="确定", exact=True).click()
+        payload = saved.value.request.post_data_json
+        assert payload["constructionScene"] == scene_new, payload
+        assert payload["videoCover"] == vcover_uri, payload
+        assert payload["videoIntr"] == video_uri, payload
+        assert payload["productAdvantages"] == adv, payload
+        expect(edit_dlg).to_be_hidden(timeout=15000)
+
+        # 3) 库内：场景变了，视频/首帧/富文本都还在
+        with db.cursor() as cur:
+            cur.execute(
+                "select construction_scene, video_intr, video_cover, product_advantages"
+                " from robot_info where id=%s",
+                (ids["info"],),
+            )
+            db_scene, db_video, db_vcover, db_adv = cur.fetchone()
+        assert db_scene == scene_new, db_scene
+        assert db_video == video_uri, db_video
+        assert db_vcover == vcover_uri, db_vcover
+        assert db_adv == adv, db_adv
+
+        # 4) 官网侧联动：gw 详情/列表同步新场景
+        _, gw_detail = api.call("GET", f"/gw/robot-info/{ids['info']}", token=token)
+        assert gw_detail["data"]["constructionScene"] == scene_new, gw_detail["data"]
+        assert gw_detail["data"]["videoCover"] == vcover_uri, gw_detail["data"]
+        _, gw_page = api.call("GET", "/gw/robot-info/page", token=token,
+                              params={"page": 1, "limit": 20, "name": info_name})
+        gw_row = [x for x in gw_page["data"]["list"] if x["name"] == info_name]
+        assert gw_row and gw_row[0]["constructionScene"] == scene_new, gw_page["data"]["list"]
+    finally:
+        with db.cursor() as cur:
+            if "info" in ids:
+                cur.execute("delete from robot_info where id=%s", (ids["info"],))
+            if "type" in ids:
+                cur.execute("delete from robot_type where id=%s", (ids["type"],))
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_%{marker}_U",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
+        db.commit()
+        db.close()
+
+@allure.epic("官网前台")
+@allure.feature("机器人频道")
+@allure.title("PERM-152 官网 PC/H5 机器人列表与详情：搜索/类型筛选/卡片跳转/停用后隐藏")
+@case("PERM-152", module="官网前台机器人频道", layer="flow")
+def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
+    """gw 列表固定 enabled=1，详情不校验 enabled；PC 与 H5 两套模板都要真实渲染。
+
+    造两条（T1:A、T2:B），覆盖：名称搜索、类型筛选、卡片新窗口跳详情（名称/场景/视频/优势）、
+    H5 同链路，以及停用后列表隐藏但详情直链仍可访问的现状契约。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    type_a = f"AUTOTEST_ROBOT_TYPE_GA{marker}_U"
+    type_b = f"AUTOTEST_ROBOT_TYPE_GB{marker}_U"
+    info_a = f"AUTOTEST_ROBOT_GA{marker}_U"
+    info_b = f"AUTOTEST_ROBOT_GB{marker}_U"
+    scene_a = f"AUTOTEST官网场景{marker}"
+    adv_a = f"<p>AUTOTEST官网优势{marker}</p>"
+    ids: dict[str, int] = {}
+    video_path = ""
+    try:
+        token = api.login()
+        for key, tname in (("ta", type_a), ("tb", type_b)):
+            assert business_ok(api.call("POST", "/robot-type", token=token,
+                                        json_body={"name": tname, "sort": 5})[1])
+            _, tpage = api.call("GET", "/robot-type/page", token=token,
+                                params={"page": 1, "limit": 10, "name": tname})
+            ids[key] = int(tpage["data"]["list"][0]["id"])
+        _, cover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.png", _png(), "image/png")})
+        _, video = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
+        cover_uri = cover["data"]["uri"]
+        video_uri = video["data"]["uri"]
+        video_path = video_uri.lstrip("/")
+        for key, iname, tid in (("a", info_a, ids["ta"]), ("b", info_b, ids["tb"])):
+            assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
+                "name": iname, "typeId": tid, "constructionScene": scene_a,
+                "productAdvantages": adv_a, "cover": cover_uri, "videoIntr": video_uri,
+            })[1])
+            _, rows = api.call("GET", "/robot-info/page", token=token,
+                               params={"page": 1, "limit": 10, "name": iname})
+            ids[key] = int(rows["data"]["list"][0]["id"])
+
+        def wait_list(call) -> str:
+            with page.expect_response(
+                lambda r: "/gw/robot-info/page" in r.url and "/api/" in r.url
+            ) as got:
+                call()
+            return unquote(got.value.request.url)
+
+        # 1) PC 列表：名称搜索
+        page.goto(absolute_url("/robot/robotList"), wait_until="domcontentloaded", timeout=45000)
+        cards = page.locator(".robot_list .item")
+        expect(cards.first).to_be_visible(timeout=30000)
+        search_box = page.locator("input[placeholder='请输入您要搜索的内容']").first
+        search_box.fill(info_a)
+        url = wait_list(lambda: page.get_by_text("搜索", exact=True).click())
+        assert f"name={info_a}" in url and "enabled=1" in url, url
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text(info_a)
+        expect(cards.first).to_contain_text(scene_a)
+
+        # 2) PC 类型筛选：T1 只命中 A，不含 B
+        reset_url = wait_list(lambda: page.get_by_text("重置", exact=True).click())
+        assert "name=" not in reset_url, reset_url
+        expect(cards.first).to_be_visible(timeout=15000)
+        def pick_type(name: str) -> None:
+            expect(page.locator(".robot_list .item").first).to_be_visible(timeout=20000)
+            diag = ""
+            for _ in range(3):
+                page.locator(".robot_list .n-base-selection").first.click()
+                menus = page.locator(".n-base-select-menu:visible")
+                try:
+                    expect(menus.first).to_be_visible(timeout=4000)
+                    menu = menus.first
+                    diag = f"menus={menus.count()} opts={menu.locator('.n-base-select-option').count()} text={menu.inner_text()[:200]!r}"
+                    option = menu.locator(".n-base-select-option").filter(has_text=name).first
+                    expect(option).to_be_visible(timeout=4000)
+                except AssertionError:
+                    page.keyboard.press("Escape")
+                    page.wait_for_timeout(600)
+                    continue
+                option.click()
+                return
+            raise AssertionError(f"类型下拉未出现: {name}; {diag}")
+
+        # 类型下拉只改 value，不自动查询（页面没有 watch），必须再点"搜索"
+        pick_type(type_a)
+        expect(page.locator(".robot_list .n-base-selection")).to_contain_text(type_a)
+        typed_url = wait_list(lambda: page.get_by_text("搜索", exact=True).click())
+        assert f"typeId={ids['ta']}" in typed_url and "enabled=1" in typed_url, typed_url
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text(info_a)
+        expect(cards.first).not_to_contain_text(info_b)
+
+        # 3) PC 卡片 → 新窗口详情：名称/场景/视频/优势
+        with page.context.expect_page() as opened:
+            cards.first.click()
+        pc_detail = opened.value
+        pc_detail.wait_for_load_state("domcontentloaded")
+        expect(pc_detail).to_have_url(re.compile(r"/robot/robotDetails/\d+$"))
+        body = pc_detail.locator("body")
+        expect(body).to_contain_text(info_a, timeout=20000)
+        expect(body).to_contain_text(scene_a)
+        expect(body).to_contain_text(f"AUTOTEST官网优势{marker}")
+        video_src = pc_detail.locator("video").first.get_attribute("src") or ""
+        assert video_path in unquote(video_src), video_src
+        pc_detail.close()
+
+        # 4) H5 列表：搜索 → 卡片 → 新窗口详情
+        page.goto(absolute_url("/mobile/robot/robotList"), wait_until="domcontentloaded", timeout=45000)
+        # H5 卡片外层没有语义 class，名称/场景/点击都在 `.robot_content_item` 的父级上
+        h5_cards = page.locator(".robot_content_item").locator("..")
+        expect(h5_cards.first).to_be_visible(timeout=30000)
+        h5_box = page.locator("input[placeholder='请输入您要搜索的内容']").first
+        h5_box.fill(info_a)
+        wait_list(lambda: page.locator(".search-btn").first.click())
+        expect(h5_cards).to_have_count(1)
+        expect(h5_cards.first).to_contain_text(info_a)
+        # H5 的 openWindowMobile 走 router.push，同页跳转而非新窗口
+        h5_cards.first.click()
+        expect(page).to_have_url(re.compile(r"/mobile/robot/robotDetails/\d+$"), timeout=20000)
+        h5_body = page.locator("body")
+        expect(h5_body).to_contain_text(info_a, timeout=20000)
+        expect(h5_body).to_contain_text(scene_a)
+        expect(h5_body).to_contain_text(f"AUTOTEST官网优势{marker}")
+        h5_src = page.locator("video").first.get_attribute("src") or ""
+        assert video_path in unquote(h5_src), h5_src
+
+        # 5) 停用后：列表与 gw 都隐藏，但详情直链仍可打开（现状契约，不做启用校验）
+        assert business_ok(api.call("PUT", f"/robot-info/{ids['a']}/0", token=token)[1])
+        # gw 本身不强制 enabled（前端列表固定传 enabled=1）：带参数才过滤，裸查仍能看到停用数据
+        _, gw_off = api.call("GET", "/gw/robot-info/page", token=token,
+                             params={"page": 1, "limit": 20, "name": info_a, "enabled": 1})
+        assert gw_off["data"]["total"] == 0, gw_off["data"]
+        _, gw_off_raw = api.call("GET", "/gw/robot-info/page", token=token,
+                                 params={"page": 1, "limit": 20, "name": info_a})
+        assert gw_off_raw["data"]["total"] == 1, gw_off_raw["data"]
+        page.goto(absolute_url("/robot/robotList"), wait_until="domcontentloaded", timeout=45000)
+        expect(page.locator(".robot_list .item").first).to_be_visible(timeout=30000)
+        page.locator("input[placeholder='请输入您要搜索的内容']").first.fill(info_a)
+        wait_list(lambda: page.get_by_text("搜索", exact=True).click())
+        expect(page.locator(".robot_list .item")).to_have_count(0)
+        page.goto(absolute_url(f"/robot/robotDetails/{ids['a']}"),
+                  wait_until="domcontentloaded", timeout=45000)
+        expect(page.locator("body")).to_contain_text(info_a, timeout=20000)
+    finally:
+        with db.cursor() as cur:
+            for key in ("a", "b"):
+                if key in ids:
+                    cur.execute("delete from robot_info where id=%s", (ids[key],))
+            for key in ("ta", "tb"):
+                if key in ids:
+                    cur.execute("delete from robot_type where id=%s", (ids[key],))
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_%{marker}_U",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
+        db.commit()
+        db.close()
