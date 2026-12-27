@@ -1389,6 +1389,13 @@ DEMO_ENTERPRISE_ROUTE = "intelligentConstructionRelease/demonstrationEnterprise/
 TECH_PRODUCT_ROUTE = "intelligentConstructionRelease/newTechnologyAndProduct/index"
 INDUSTRY_SERVICE_ROUTE = "operationService/industryServiceManagement/index"
 COMMON_PROBLEM_ROUTE = "intelligentConstructionRelease/enterpriseDeclaration/commonProblem/index"
+TYPE_DIRECTION_ROUTE = "enterpriseConfigurationManager/typeAndDirection/index"
+PROJECT_CASE_ROUTE = "intelligentConstructionRelease/enterpriseDeclaration/applicationProjectmanagement/index"
+DECLARATION_RECORD_ROUTE = "intelligentConstructionRelease/enterpriseDeclaration/declarationRecord/index"
+FINANCE_TYPE_ROUTE = "financeServer/financeProductType/index"
+FINANCE_PRODUCT_ROUTE = "financeServer/financeProductServer/index"
+BILLING_CONFIG_ROUTE = "priceInfo/billingConfig/index"
+IMPORT_RECORD_ROUTE = "priceInfo/importRecord/index"
 
 
 def _png(size: int = 48) -> bytes:
@@ -2299,6 +2306,9 @@ def _upload_file(
 def _select_multi_first(page: Page, dialog, label: str) -> str:
     """多选下拉：选第一个选项后按 Esc 收起面板，返回选项文本。"""
     item = _form_item(dialog, label)
+    # 上一个 el-select 选择后可能还处于收起动画，先把遗留面板等干净再打开本控件
+    dialog.locator(".el-dialog__title").first.click()
+    expect(page.locator(".el-select-dropdown:visible")).to_have_count(0, timeout=10000)
     item.locator(".el-select").first.click()
     option = page.locator(".el-select-dropdown:visible .el-select-dropdown__item").first
     expect(option).to_be_visible(timeout=15000)
@@ -2381,4 +2391,603 @@ def test_common_problem_form_to_public(page: Page) -> None:
             with db.cursor() as cur:
                 cur.execute("delete from common_problems where id=%s", (problem_id,))
             db.commit()
+        db.close()
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-140 企业类型及专业方向：后台新增一级企业类型->接口->库->项目类目树")
+@case("PERM-140", module="管理后台关键表单", layer="flow")
+def test_type_and_direction_form_to_consumer(page: Page) -> None:
+    """type=project 的一级分类必须带权限范围（roleCode），落库 level=1，项目类目树可见。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    name = f"AUTOTEST企业类型{tag[-6:]}"
+    description = f"AUTOTEST企业类型描述{tag}"
+    category_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, TYPE_DIRECTION_ROUTE)
+        page.get_by_role("button", name="新增分类", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "名称", name)
+        _select_option(page, dialog, "类型", "类别")
+        scope_text = _select_multi_first(page, dialog, "权限范围")
+        assert scope_text, "权限范围下拉没有可选角色"
+        _fill_number(dialog, "优先级", 8)
+        _fill_textarea(dialog, "描述", description)
+
+        response, payload = _submit_form(page, dialog, "/project/category", method="POST")
+        sent = response.request.post_data_json
+        assert sent["name"] == name, sent
+        assert sent["type"] == "project", sent
+        assert sent["catType"] == "1", sent
+        assert int(sent["sort"]) == 8, sent
+        assert sent["description"] == description, sent
+        assert sent.get("roleId"), f"一级企业类型必须带权限范围: {sent}"
+        assert isinstance(sent["roleId"], list) and all(isinstance(x, str) for x in sent["roleId"]), sent
+        assert not sent.get("parentId"), f"一级企业类型不应带上级: {sent}"
+        assert business_ok(payload), payload
+
+        created = _wait_db_row(
+            db,
+            "select id,name,type,cat_type,level,parent_id,sort,role_id from category "
+            "where name=%s and type='project' and deleted=0",
+            (name,),
+            lambda r: r["name"] == name,
+        )
+        category_id = int(created["id"])
+        assert created["cat_type"] == "1", created
+        assert int(created["level"]) == 1, created
+        assert created["parent_id"] in (None, "", 0, "0"), created
+        assert created["role_id"], f"库内 role_id 不应为空: {created}"
+        assert sent["roleId"][0] in str(created["role_id"]), created
+
+        token = api.login()
+        _, tree = api.call("GET", "/project/category/tree", token=token, params={"type": "project"})
+        assert business_ok(tree), tree
+        found: list[str] = []
+
+        def _walk(nodes: list[dict]) -> None:
+            for node in nodes or []:
+                found.append(str(node.get("id")))
+                _walk(node.get("children") or [])
+
+        _walk(tree.get("data") or [])
+        assert str(category_id) in found, f"项目类目树未消费后台新增: {found[:20]}"
+    finally:
+        if category_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from category where id=%s", (category_id,))
+            db.commit()
+        db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-141 申报项目管理+结果公示：后台新增项目->接口->库->官网申报列表与项目公示")
+@case("PERM-141", module="管理后台关键表单", layer="flow")
+def test_project_case_and_result_announcement(page: Page) -> None:
+    """申报正文落库为 URL 编码；官网 status=2 只取启用项；结果公示 gw 强制 enabled=1。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    title = f"AUTOTEST申报项目{tag[-6:]}"
+    detail = f"AUTOTEST申报详情{tag}"
+    notice_title = f"AUTOTEST公示{tag[-6:]}"
+    notice_detail = f"AUTOTEST公示详情{tag}"
+    off_title = f"AUTOTEST未开启公示{tag[-6:]}"
+    project_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, PROJECT_CASE_ROUTE)
+        page.get_by_role("button", name="新增", exact=True).click()
+        dialog = _dialog(page)
+
+        _fill_text(dialog, "项目名称", title)
+        _upload_image(page, dialog, "入口图片", "autotest-project-case.png")
+        editor = dialog.locator('[contenteditable="true"]').first
+        editor.click()
+        page.keyboard.type(detail)
+        _fill_number(dialog, "排序", 60)
+
+        response, payload = _submit_form(page, dialog, "/project-case", method="POST")
+        sent = response.request.post_data_json
+        assert sent["title"] == title, sent
+        assert sent["cover"], f"入口图片未带上: {sent}"
+        assert detail not in sent["content"] and "%" in sent["content"], (
+            f"正文应先 URL 编码再提交: {str(sent['content'])[:100]}"
+        )
+        assert int(sent["status"]) == 1, f"新增默认启用: {sent}"
+        assert int(sent["sort"]) == 60, sent
+
+        created = _wait_db_row(
+            db,
+            "select id,title,content,status,sort,cover from project_case_info where title=%s and deleted=0",
+            (title,),
+            lambda r: r["title"] == title,
+        )
+        project_id = int(created["id"])
+        assert int(created["status"]) == 1, created
+        assert int(created["sort"]) == 60, created
+        assert created["cover"] == sent["cover"], created
+        assert detail in unquote(created["content"]), f"库内正文解码后应含详情: {str(created['content'])[:120]}"
+
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title).first
+        expect(row).to_be_visible(timeout=20000)
+        row.get_by_role("button", name="结果公示", exact=True).first.click()
+        notice_dialog = page.locator(".el-dialog:visible").filter(has_text="结果公示设置").first
+        expect(notice_dialog).to_be_visible(timeout=15000)
+        _click_radio(notice_dialog, "公示状态", "开启")
+        _fill_text(notice_dialog, "公示标题", notice_title)
+        notice_editor = notice_dialog.locator('[contenteditable="true"]').first
+        notice_editor.click()
+        page.keyboard.type(notice_detail)
+
+        notice_response, _ = _submit_form(page, notice_dialog, "/result-announcement", method="POST")
+        notice_sent = notice_response.request.post_data_json
+        assert str(notice_sent["projectId"]) == str(project_id), notice_sent
+        assert int(notice_sent["enabled"]) == 1, notice_sent
+        assert notice_sent["title"] == notice_title, notice_sent
+        assert notice_detail not in notice_sent["description"], f"公示详情应 URL 编码: {str(notice_sent['description'])[:100]}"
+
+        notice_row = _wait_db_row(
+            db,
+            "select id,project_id,enabled,title,description from result_announcement "
+            "where project_id=%s and title=%s and deleted=0",
+            (project_id, notice_title),
+            lambda r: r["title"] == notice_title,
+        )
+        assert int(notice_row["enabled"]) == 1, notice_row
+        assert notice_detail in unquote(notice_row["description"]), notice_row
+
+        token = api.login()
+        _, public = api.call("GET", "/gw/project-case/pub/page", params={"status": 2, "title": title, "page": 1, "limit": 20})
+        assert business_ok(public), public
+        hits = [item for item in (public.get("data") or {}).get("list") or [] if item.get("title") == title]
+        assert hits, f"官网申报列表未消费启用项目: {(public.get('data') or {}).get('list')}"
+        assert int(hits[0]["status"]) == 1, hits[0]
+
+        _, gw_notice = api.call("GET", f"/gw/result-announcement/project/{project_id}")
+        assert business_ok(gw_notice), gw_notice
+        assert (gw_notice.get("data") or {}).get("title") == notice_title, gw_notice
+
+        _, offline = api.call(
+            "POST",
+            "/result-announcement",
+            token=token,
+            json_body={
+                "projectId": project_id,
+                "title": off_title,
+                "description": notice_sent["description"],
+                "attachment": "",
+                "enabled": 0,
+            },
+        )
+        assert business_ok(offline), offline
+        # 保存接口会先把该项目旧公示置 deleted=1 再插入，因此"改为未开启"后官网应整体不可见
+        _, after_off = api.call("GET", f"/gw/result-announcement/project/{project_id}")
+        assert after_off.get("data") is None, f"公示改为未开启后官网不应再返回: {after_off.get('data')}"
+
+        _, reopened = api.call(
+            "POST",
+            "/result-announcement",
+            token=token,
+            json_body={
+                "projectId": project_id,
+                "title": notice_title,
+                "description": notice_sent["description"],
+                "attachment": "",
+                "enabled": 1,
+            },
+        )
+        assert business_ok(reopened), reopened
+        _, after_on = api.call("GET", f"/gw/result-announcement/project/{project_id}")
+        assert (after_on.get("data") or {}).get("title") == notice_title, f"重新开启后官网应恢复: {after_on.get('data')}"
+
+        _, disabled = api.call("PUT", f"/project-case/{project_id}/0", token=token)
+        assert business_ok(disabled), disabled
+        _, after_disable = api.call(
+            "GET", "/gw/project-case/pub/page", params={"status": 2, "title": title, "page": 1, "limit": 20}
+        )
+        left = [item for item in (after_disable.get("data") or {}).get("list") or [] if item.get("title") == title]
+        assert not left, f"项目停用后官网 status=2 列表不应再返回: {left}"
+    finally:
+        if project_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from result_announcement where project_id=%s", (project_id,))
+                cur.execute("delete from project_case_info where id=%s", (project_id,))
+            db.commit()
+        db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-142 申报记录：企业端重复申报->库内作废旧记录->后台列表置顶新记录")
+@case("PERM-142", module="管理后台关键表单", layer="flow")
+def test_declaration_record_chain(page: Page) -> None:
+    """企业二次申报同一项目时旧记录 submit_status 置 '0'，后台申报记录列表应把新记录排在前面。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    title = f"AUTOTEST申报项目{tag[-6:]}"
+    company_a = f"AUTOTEST申报企业A{tag[-4:]}"
+    company_b = f"AUTOTEST申报企业B{tag[-4:]}"
+    project_id: int | None = None
+    enterprise = settings.account_enterprise or settings.test_account
+    try:
+        admin = api.login()
+        _, created = api.call(
+            "POST",
+            "/project-case",
+            token=admin,
+            json_body={
+                "title": title,
+                "cover": "https://example.com/autotest-declare.png",
+                "content": "%3Cp%3EAUTOTEST%3C%2Fp%3E",
+                "status": 1,
+                "sort": 2,
+                "attachment": [],
+            },
+        )
+        assert business_ok(created), created
+        project = _wait_db_row(
+            db,
+            "select id,title from project_case_info where title=%s and deleted=0",
+            (title,),
+            lambda r: r["title"] == title,
+        )
+        project_id = int(project["id"])
+
+        ent_token = api.login(mobile=enterprise)
+        for company in (company_a, company_b):
+            _, saved = api.call(
+                "POST",
+                "/gw/declaration-record",
+                token=ent_token,
+                json_body={
+                    "projectCaseId": project_id,
+                    "companyName": company,
+                    "projectName": title,
+                    "declarationFile": "https://example.com/autotest-declare.pdf",
+                },
+            )
+            assert business_ok(saved), saved
+
+        active = _wait_db_row(
+            db,
+            "select id,company_id,company_name,submit_status,submit_time from declaration_record "
+            "where project_case_id=%s and company_name=%s",
+            (project_id, company_b),
+            lambda r: str(r["submit_status"]) == "1",
+        )
+        assert active["company_id"], f"企业申报必须带会员组织: {active}"
+        assert active["submit_time"] == date.today(), active
+
+        stale = db_row(
+            db,
+            "select id,company_name,submit_status from declaration_record where project_case_id=%s and company_name=%s",
+            (project_id, company_a),
+        )
+        assert stale and str(stale["submit_status"]) == "0", f"重复申报应作废旧记录: {stale}"
+
+        _login_manager(page)
+        _open_manager(page, DECLARATION_RECORD_ROUTE)
+        rows = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=title)
+        expect(rows.first).to_be_visible(timeout=20000)
+        texts = [text.strip() for text in rows.all_inner_texts()]
+        assert texts, "申报记录列表没有该申报项目的行"
+        assert company_b in texts[0], f"后台申报记录应把最新有效记录排在首行: {texts[:3]}"
+        assert any(company_a in text for text in texts), f"作废记录仍应可在列表查到: {texts[:3]}"
+    finally:
+        if project_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from declaration_record where project_case_id=%s", (project_id,))
+                cur.execute("delete from project_case_info where id=%s", (project_id,))
+            db.commit()
+        db.close()
+
+@pytest.mark.xfail(strict=True, reason="BUG-055 企业端申报记录接口无排序，取到首次插入的已作废记录")
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-143 企业端申报记录回显：重复申报后应按最新有效记录返回")
+@case("PERM-143", module="管理后台关键表单", layer="flow")
+def test_declaration_record_latest_for_enterprise() -> None:
+    """gw/declaration-record/{projectCaseId} 应返回 submit_status='1' 的最新一条，而不是已作废记录。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    title = f"AUTOTEST申报回显{tag[-6:]}"
+    company_a = f"AUTOTEST回显企业A{tag[-4:]}"
+    company_b = f"AUTOTEST回显企业B{tag[-4:]}"
+    project_id: int | None = None
+    enterprise = settings.account_enterprise or settings.test_account
+    try:
+        admin = api.login()
+        _, created = api.call(
+            "POST",
+            "/project-case",
+            token=admin,
+            json_body={
+                "title": title,
+                "cover": "https://example.com/autotest-declare.png",
+                "content": "%3Cp%3EAUTOTEST%3C%2Fp%3E",
+                "status": 1,
+                "sort": 2,
+                "attachment": [],
+            },
+        )
+        assert business_ok(created), created
+        project = _wait_db_row(
+            db,
+            "select id,title from project_case_info where title=%s and deleted=0",
+            (title,),
+            lambda r: r["title"] == title,
+        )
+        project_id = int(project["id"])
+
+        ent_token = api.login(mobile=enterprise)
+        for company in (company_a, company_b):
+            _, saved = api.call(
+                "POST",
+                "/gw/declaration-record",
+                token=ent_token,
+                json_body={
+                    "projectCaseId": project_id,
+                    "companyName": company,
+                    "projectName": title,
+                    "declarationFile": "https://example.com/autotest-declare.pdf",
+                },
+            )
+            assert business_ok(saved), saved
+
+        _, latest = api.call("GET", f"/gw/declaration-record/{project_id}", token=ent_token)
+        assert business_ok(latest), latest
+        data = latest.get("data") or {}
+        assert str(data.get("submitStatus")) == "1", f"企业端应回显有效申报记录，实际取到已作废记录: {data}"
+        assert data.get("companyName") == company_b, f"企业端应回显最新一次申报: {data}"
+    finally:
+        if project_id is not None:
+            with db.cursor() as cur:
+                cur.execute("delete from declaration_record where project_case_id=%s", (project_id,))
+                cur.execute("delete from project_case_info where id=%s", (project_id,))
+            db.commit()
+        db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-144 金融产品：类型+产品后台新增->接口->库->官网 gw 类型/产品列表")
+@case("PERM-144", module="管理后台关键表单", layer="flow")
+def test_finance_product_type_and_server(page: Page) -> None:
+    """金融产品必须挂在启用的类型下；gw 类型按 sort 升序、产品按 update_time 倒序且只取 enabled=1。"""
+    db = connect_db()
+    api = ChainApi()
+    tag = _tag()
+    type_name = f"AUTOTEST金融类型{tag[-4:]}"
+    type_intr = f"AUTOTEST类型介绍{tag}"
+    product_name = f"AUTOTEST金融产品{tag[-4:]}"
+    applicable = f"AUTOTEST适用对象{tag[-4:]}"
+    intro = f"AUTOTEST产品介绍{tag}"
+    coverage = f"AUTOTEST保障范围{tag}"
+    type_id: int | None = None
+    product_id: int | None = None
+    try:
+        _login_manager(page)
+        _open_manager(page, FINANCE_TYPE_ROUTE)
+        page.get_by_role("button", name="新增类型", exact=True).click()
+        type_dialog = _dialog(page)
+        _fill_text(type_dialog, "类型名称", type_name)
+        _fill_number(type_dialog, "优先级", 7)
+        cover = _upload_image(page, type_dialog, "封面图", "autotest-finance-type.png")
+        _fill_textarea(type_dialog, "类型介绍", type_intr)
+        type_response, _ = _submit_form(page, type_dialog, "/finance-product-type", method="POST")
+        type_sent = type_response.request.post_data_json
+        assert type_sent["name"] == type_name, type_sent
+        assert int(type_sent["sort"]) == 7, type_sent
+        assert type_sent["cover"] == cover, type_sent
+        assert type_sent["typeIntr"] == type_intr, type_sent
+        assert int(type_sent["enabled"]) == 1, f"新增类型默认启用: {type_sent}"
+
+        type_row = _wait_db_row(
+            db,
+            "select id,name,cover,type_intr,sort,enabled from finance_product_type where name=%s and deleted=0",
+            (type_name,),
+            lambda r: r["name"] == type_name,
+        )
+        type_id = int(type_row["id"])
+        assert int(type_row["sort"]) == 7 and int(type_row["enabled"]) == 1, type_row
+        assert type_row["type_intr"] == type_intr and type_row["cover"] == cover, type_row
+
+        # 类型下拉在页面初始化时加载，刷新一次让新类型进入选项
+        _open_manager(page, FINANCE_PRODUCT_ROUTE)
+        page.get_by_role("button", name="新增产品", exact=True).click()
+        product_dialog = _dialog(page)
+        _fill_text(product_dialog, "产品名称", product_name)
+        _fill_text(product_dialog, "适用对象", applicable)
+        _fill_text(product_dialog, "联系电话", "13800138000")
+        _select_option(page, product_dialog, "产品类型", type_name)
+        _fill_textarea(product_dialog, "产品介绍", intro)
+        coverage_editor = product_dialog.locator('[contenteditable="true"]').first
+        coverage_editor.click()
+        page.keyboard.type(coverage)
+
+        product_response, _ = _submit_form(page, product_dialog, "/finance-product-server", method="POST")
+        product_sent = product_response.request.post_data_json
+        assert product_sent["name"] == product_name, product_sent
+        assert str(product_sent["typeId"]) == str(type_id), product_sent
+        assert product_sent["applicableObj"] == applicable, product_sent
+        assert product_sent["contactPhone"] == "13800138000", product_sent
+        assert product_sent["productIntroduction"] == intro, product_sent
+        assert int(product_sent["enabled"]) == 1, f"新增产品默认启用: {product_sent}"
+
+        product_row = _wait_db_row(
+            db,
+            "select id,name,type_id,finance_product_name,applicable_obj,contact_phone,"
+            "product_introduction,coverage,enabled from finance_product_server where name=%s and deleted=0",
+            (product_name,),
+            lambda r: r["name"] == product_name,
+        )
+        product_id = int(product_row["id"])
+        assert str(product_row["type_id"]) == str(type_id), product_row
+        assert product_row["finance_product_name"] == type_name, product_row
+        assert coverage in unquote(product_row["coverage"] or ""), f"保障范围富文本未落库: {str(product_row['coverage'])[:120]}"
+
+        _, gw_types = api.call("GET", "/gw/finance-product-type/list")
+        assert business_ok(gw_types), gw_types
+        type_names = [item.get("name") for item in gw_types.get("data") or []]
+        assert type_name in type_names, f"官网金融产品类型列表未消费新增: {type_names[:10]}"
+
+        _, gw_products = api.call("GET", "/gw/finance-product-server/list")
+        assert business_ok(gw_products), gw_products
+        hits = [item for item in gw_products.get("data") or [] if item.get("name") == product_name]
+        assert hits, f"官网金融产品列表未消费新增: {[i.get('name') for i in gw_products.get('data') or []]}"
+        assert hits[0].get("financeProductName") == type_name, hits[0]
+
+        token = api.login()
+        _, disabled = api.call("PUT", f"/finance-product-server/{product_id}/0", token=token)
+        assert business_ok(disabled), disabled
+        _, after_off = api.call("GET", "/gw/finance-product-server/list")
+        left = [item for item in after_off.get("data") or [] if item.get("name") == product_name]
+        assert not left, f"产品停用后官网列表不应再返回: {left}"
+    finally:
+        with db.cursor() as cur:
+            if product_id is not None:
+                cur.execute("delete from finance_product_server where id=%s", (product_id,))
+            if type_id is not None:
+                cur.execute("delete from finance_product_type where id=%s", (type_id,))
+        db.commit()
+        db.close()
+
+def _billing_input(page: Page, label: str):
+    return page.locator(".billing-section .el-form-item").filter(has_text=label).locator("input").first
+
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-145 计费参数配置：分界高度非法区间前端拦截且不提交（零写入）")
+@case("PERM-145", module="管理后台关键表单", layer="flow")
+def test_billing_config_validation_without_write(page: Page) -> None:
+    """泵送高度分界必须递增；非法值只做前端拦截，不发 PATCH、不改库，避免影响全局计价。"""
+    db = connect_db()
+    patches: list[str] = []
+    try:
+        fingerprint_sql = (
+            "select count(*) as total, sum(param_value) as amount, max(update_time) as latest "
+            "from cost_billing_param where deleted=0"
+        )
+        before = db_row(db, fingerprint_sql)
+
+        page.on("request", lambda request: patches.append(request.url) if request.method == "PATCH" else None)
+        _login_manager(page)
+        page.goto(f"{MANAGER}/#{BILLING_CONFIG_ROUTE}", wait_until="domcontentloaded", timeout=45000)
+
+        save_btn = page.get_by_role("button", name="保存全部修改", exact=True)
+        expect(save_btn).to_be_visible(timeout=30000)
+        tier1 = _billing_input(page, "第一分界高度")
+        tier2 = _billing_input(page, "第二分界高度")
+        expect(tier1).to_have_value(re.compile(r"\d"), timeout=20000)
+        expect(save_btn).to_be_disabled()
+        expect(page.get_by_text("有未保存的修改")).to_have_count(0)
+
+        origin1, origin2 = tier1.input_value(), tier2.input_value()
+
+        tier1.fill("0")
+        page.locator(".page-header h2").first.click()
+        expect(page.get_by_text("第一分界高度必须大于 0 m")).to_be_visible(timeout=10000)
+        expect(save_btn).to_be_disabled()
+        expect(page.get_by_text("有未保存的修改")).to_be_visible()
+
+        tier1.fill(str(int(float(origin1)) + 100))
+        tier2.fill(str(int(float(origin1)) + 50))
+        page.locator(".page-header h2").first.click()
+        expect(page.get_by_text("第二分界高度必须大于第一分界高度")).to_be_visible(timeout=10000)
+        expect(save_btn).to_be_disabled()
+
+        tier1.fill(origin1)
+        tier2.fill(origin2)
+        page.locator(".page-header h2").first.click()
+        expect(save_btn).to_be_disabled(timeout=10000)
+        expect(page.get_by_text("有未保存的修改")).to_have_count(0)
+        expect(page.get_by_text("第二分界高度必须大于第一分界高度")).to_have_count(0)
+
+        assert not patches, f"校验过程中的非法值不应提交: {patches}"
+        after = db_row(db, fingerprint_sql)
+        assert after == before, f"计费参数不应被改动: {before} -> {after}"
+    finally:
+        db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-146 价格导入：模板下载与非法文件解析拦截，不入库、不留悬挂记录")
+@case("PERM-146", module="管理后台关键表单", layer="flow")
+def test_cost_import_template_and_invalid_parse(page: Page) -> None:
+    """模板下载返回 xlsx；非模板文件解析失败时不得出现「确认入库」，关闭弹窗后悬挂记录被清理。"""
+    db = connect_db()
+    api = ChainApi()
+    marker = f"AUTOTEST导入{_tag()[-6:]}"
+    try:
+        before_price = db_row(db, "select count(*) as total from cost_material_price where deleted=0")
+
+        _login_manager(page)
+        _open_manager(page, IMPORT_RECORD_ROUTE)
+        page.get_by_role("button", name="导入新文件", exact=True).click()
+        dialog = _dialog(page)
+        dialog.get_by_role("button", name="开始导入", exact=True).click()
+
+        _select_option(page, dialog, "数据地区", "天津")
+        month_input = dialog.get_by_placeholder("请选择月份")
+        month_input.fill("2026年12月")
+        month_input.press("Enter")
+        _select_option(page, dialog, "文件类型", "材料价格")
+
+        with page.expect_response(
+            lambda response: "/cost-import/template/" in response.url and response.request.method == "GET",
+            timeout=30000,
+        ) as template_info:
+            dialog.get_by_role("button", name="下载导入模板", exact=True).click()
+        template_response = template_info.value
+        assert template_response.status == 200, f"模板下载 HTTP {template_response.status}"
+        head = template_response.body()[:4]
+        assert head in (b"PK\x03\x04", b"\xd0\xcf\x11\xe0"), f"模板应为 Excel 文件，实际文件头: {head!r}"
+
+        dialog.get_by_role("button", name="下一步：上传文件", exact=True).click()
+        upload = dialog.locator('input[type="file"]').first
+        upload.set_input_files(
+            files=[{"name": f"{marker}.xlsx", "mimeType": "application/vnd.ms-excel", "buffer": b"PK\\x03\\x04autotest-not-a-workbook"}]
+        )
+        expect(dialog.get_by_text(f"{marker}.xlsx")).to_be_visible(timeout=15000)
+
+        with page.expect_response(
+            lambda response: "/cost-import/parse" in response.url and response.request.method == "POST",
+            timeout=60000,
+        ) as parse_info:
+            dialog.get_by_role("button", name="开始解析", exact=True).click()
+        parse_response = parse_info.value
+        assert parse_response.status == 200, f"解析 HTTP {parse_response.status}: {parse_response.text()[:200]}"
+        parse_body = parse_response.json()
+        if parse_body.get("code") == 0:
+            parsed = parse_body.get("data") or {}
+            assert parsed.get("failCount", 0) > 0 or parsed.get("successCount", 0) == 0, (
+                f"伪造工作簿不应解析出有效条目: {parsed}"
+            )
+            expect(dialog.get_by_role("button", name="确认入库", exact=True)).to_have_count(0)
+        else:
+            expect(dialog.get_by_role("button", name="确认入库", exact=True)).to_have_count(0)
+
+        after_price = db_row(db, "select count(*) as total from cost_material_price where deleted=0")
+        assert after_price == before_price, f"解析未确认不应写入价格库: {before_price} -> {after_price}"
+
+        dialog.get_by_role("button", name="关闭", exact=True).click()
+        expect(dialog).to_be_hidden(timeout=15000)
+        leftover = db_row(
+            db,
+            "select count(*) as total from cost_import_record where file_name like %s and deleted=0",
+            (f"{marker}%",),
+        )
+        assert leftover["total"] == 0, f"关闭弹窗应清理未确认的悬挂记录: {leftover}"
+    finally:
+        with db.cursor() as cur:
+            cur.execute("delete from cost_import_error where record_id in (select id from cost_import_record where file_name like %s)", (f"{marker}%",))
+            cur.execute("delete from cost_import_record where file_name like %s", (f"{marker}%",))
+        db.commit()
         db.close()
