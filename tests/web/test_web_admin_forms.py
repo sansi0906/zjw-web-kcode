@@ -21,7 +21,7 @@ import re
 import time
 from datetime import date, timedelta
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import allure
 import pytest
@@ -43,6 +43,7 @@ from tests.mixed.chain_support import (
     create_temp_enterprise,
     db_row,
     new_id,
+    new_test_mobile,
 )
 
 pytestmark = [
@@ -1421,9 +1422,7 @@ def _upload_image(page: Page, dialog, label: str, name: str = "autotest.png") ->
     with page.expect_response(
         lambda r: "/sys/file/upload" in r.url and r.request.method == "POST", timeout=30000
     ) as info:
-        file_input.set_input_files(
-            files=[{"name": name, "mimeType": "image/png", "buffer": _png()}]
-        )
+        file_input.set_input_files(files=[{"name": name, "mimeType": "image/png", "buffer": _png()}])
     response = info.value
     assert response.status == 200, f"图片上传 HTTP {response.status}: {response.text()[:300]}"
     body = response.json()
@@ -1436,11 +1435,7 @@ def _upload_image(page: Page, dialog, label: str, name: str = "autotest.png") ->
 
 def _mp4() -> bytes:
     """最小 mp4 容器（ftyp+free+mdat）。后端只按扩展名/大小收文件，不解析编码。"""
-    return (
-        b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41"
-        b"\x00\x00\x00\x08free"
-        b"\x00\x00\x00\x08mdat"
-    )
+    return b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41\x00\x00\x00\x08free\x00\x00\x00\x08mdat"
 
 
 def _upload_video(page: Page, dialog, label: str, name: str = "autotest.mp4") -> str:
@@ -1450,9 +1445,7 @@ def _upload_video(page: Page, dialog, label: str, name: str = "autotest.mp4") ->
     with page.expect_response(
         lambda r: "/sys/file/upload" in r.url and r.request.method == "POST", timeout=60000
     ) as info:
-        file_input.set_input_files(
-            files=[{"name": name, "mimeType": "video/mp4", "buffer": _mp4()}]
-        )
+        file_input.set_input_files(files=[{"name": name, "mimeType": "video/mp4", "buffer": _mp4()}])
     response = info.value
     assert response.status == 200, f"视频上传 HTTP {response.status}: {response.text()[:300]}"
     body = response.json()
@@ -1496,14 +1489,14 @@ def _select_tab(page: Page, text: str) -> None:
     expect(tab).to_be_visible(timeout=20000)
     if "active" not in (tab.get_attribute("class") or ""):
         with page.expect_response(
-            lambda r: r.request.method == "GET"
-            and (urlparse(r.url).path.endswith("/page") or urlparse(r.url).path.endswith("/tree")),
+            lambda r: (
+                r.request.method == "GET"
+                and (urlparse(r.url).path.endswith("/page") or urlparse(r.url).path.endswith("/tree"))
+            ),
             timeout=30000,
         ):
             tab.click()
-    expect(
-        page.locator(".el-table__body-wrapper tbody tr, .el-table__empty-block").first
-    ).to_be_visible(timeout=20000)
+    expect(page.locator(".el-table__body-wrapper tbody tr, .el-table__empty-block").first).to_be_visible(timeout=20000)
 
 
 def _enable_row_switch(page: Page, text: str, path: str) -> dict:
@@ -1740,9 +1733,7 @@ def test_demonstration_project_form_to_public(page: Page) -> None:
         tag_input = _form_item(dialog, "标签").locator("input").first
         tag_input.fill(tag_text)
         _form_item(dialog, "标签").get_by_role("button", name="添加", exact=True).click()
-        expect(_form_item(dialog, "标签").locator(".el-tag").filter(has_text=tag_text)).to_be_visible(
-            timeout=10000
-        )
+        expect(_form_item(dialog, "标签").locator(".el-tag").filter(has_text=tag_text)).to_be_visible(timeout=10000)
 
         editor = dialog.locator('[contenteditable="true"]').first
         editor.click()
@@ -1937,8 +1928,7 @@ def test_banner_form_to_public(page: Page) -> None:
 
         created = _wait_db_row(
             db,
-            "select id,image,jump_url,jump_type,sort,enabled_status from banner_config "
-            "where jump_url=%s and deleted=0",
+            "select id,image,jump_url,jump_type,sort,enabled_status from banner_config where jump_url=%s and deleted=0",
             (jump_url,),
             lambda r: r["jump_url"] == jump_url,
         )
@@ -2154,9 +2144,7 @@ def test_demonstration_enterprise_form_to_public(page: Page) -> None:
             "GET", "/gw/demonstration-enterprise/page", params={"page": 1, "limit": 10, "keyword": name}
         )
         assert business_ok(public_off), public_off
-        assert not ((public_off.get("data") or {}).get("list") or []), (
-            f"停用后官网仍返回: {public_off.get('data')}"
-        )
+        assert not ((public_off.get("data") or {}).get("list") or []), f"停用后官网仍返回: {public_off.get('data')}"
 
         _, back = api.call("PUT", f"/demonstration-enterprise/{enterprise_id}/1", token=token)
         assert business_ok(back), back
@@ -2214,9 +2202,7 @@ def test_technology_product_form_to_public(page: Page) -> None:
         assert int(created["status"]) == 1, created
         assert created["cover_img"] == cover, created
 
-        _, public = api.call(
-            "GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name}
-        )
+        _, public = api.call("GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name})
         assert business_ok(public), public
         items = (public.get("data") or {}).get("list") or []
         assert [it for it in items if it.get("name") == name and it.get("coverImg") == cover], (
@@ -2232,13 +2218,9 @@ def test_technology_product_form_to_public(page: Page) -> None:
             (product_id,),
             lambda r: int(r["status"]) == 0,
         )
-        _, public_off = api.call(
-            "GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name}
-        )
+        _, public_off = api.call("GET", "/gw/technology-product/page", params={"page": 1, "limit": 10, "keyword": name})
         assert business_ok(public_off), public_off
-        assert not ((public_off.get("data") or {}).get("list") or []), (
-            f"停用后官网仍返回: {public_off.get('data')}"
-        )
+        assert not ((public_off.get("data") or {}).get("list") or []), f"停用后官网仍返回: {public_off.get('data')}"
     finally:
         if product_id is not None:
             with db.cursor() as cur:
@@ -2404,9 +2386,7 @@ def test_common_problem_form_to_public(page: Page) -> None:
         assert created["project_case_ids"], created
         assert int(created["sort"]) == 3, created
 
-        _, public = api.call(
-            "GET", "/gw/common-problem/page", params={"page": 1, "limit": 10, "keyWords": title}
-        )
+        _, public = api.call("GET", "/gw/common-problem/page", params={"page": 1, "limit": 10, "keyWords": title})
         assert business_ok(public), public
         data = public.get("data") or {}
         ids = [str(item.get("id")) for item in (data.get("list") or [])]
@@ -2496,6 +2476,7 @@ def test_type_and_direction_form_to_consumer(page: Page) -> None:
             db.commit()
         db.close()
 
+
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
 @allure.title("PERM-141 申报项目管理+结果公示：后台新增项目->接口->库->官网申报列表与项目公示")
@@ -2562,7 +2543,9 @@ def test_project_case_and_result_announcement(page: Page) -> None:
         assert str(notice_sent["projectId"]) == str(project_id), notice_sent
         assert int(notice_sent["enabled"]) == 1, notice_sent
         assert notice_sent["title"] == notice_title, notice_sent
-        assert notice_detail not in notice_sent["description"], f"公示详情应 URL 编码: {str(notice_sent['description'])[:100]}"
+        assert notice_detail not in notice_sent["description"], (
+            f"公示详情应 URL 编码: {str(notice_sent['description'])[:100]}"
+        )
 
         notice_row = _wait_db_row(
             db,
@@ -2575,7 +2558,9 @@ def test_project_case_and_result_announcement(page: Page) -> None:
         assert notice_detail in unquote(notice_row["description"]), notice_row
 
         token = api.login()
-        _, public = api.call("GET", "/gw/project-case/pub/page", params={"status": 2, "title": title, "page": 1, "limit": 20})
+        _, public = api.call(
+            "GET", "/gw/project-case/pub/page", params={"status": 2, "title": title, "page": 1, "limit": 20}
+        )
         assert business_ok(public), public
         hits = [item for item in (public.get("data") or {}).get("list") or [] if item.get("title") == title]
         assert hits, f"官网申报列表未消费启用项目: {(public.get('data') or {}).get('list')}"
@@ -2616,7 +2601,9 @@ def test_project_case_and_result_announcement(page: Page) -> None:
         )
         assert business_ok(reopened), reopened
         _, after_on = api.call("GET", f"/gw/result-announcement/project/{project_id}")
-        assert (after_on.get("data") or {}).get("title") == notice_title, f"重新开启后官网应恢复: {after_on.get('data')}"
+        assert (after_on.get("data") or {}).get("title") == notice_title, (
+            f"重新开启后官网应恢复: {after_on.get('data')}"
+        )
 
         _, disabled = api.call("PUT", f"/project-case/{project_id}/0", token=token)
         assert business_ok(disabled), disabled
@@ -2632,6 +2619,7 @@ def test_project_case_and_result_announcement(page: Page) -> None:
                 cur.execute("delete from project_case_info where id=%s", (project_id,))
             db.commit()
         db.close()
+
 
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
@@ -2719,6 +2707,7 @@ def test_declaration_record_chain(page: Page) -> None:
             db.commit()
         db.close()
 
+
 @pytest.mark.xfail(strict=True, reason="BUG-055 企业端申报记录接口无排序，取到首次插入的已作废记录")
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
@@ -2785,6 +2774,7 @@ def test_declaration_record_latest_for_enterprise() -> None:
                 cur.execute("delete from project_case_info where id=%s", (project_id,))
             db.commit()
         db.close()
+
 
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
@@ -2862,7 +2852,9 @@ def test_finance_product_type_and_server(page: Page) -> None:
         product_id = int(product_row["id"])
         assert str(product_row["type_id"]) == str(type_id), product_row
         assert product_row["finance_product_name"] == type_name, product_row
-        assert coverage in unquote(product_row["coverage"] or ""), f"保障范围富文本未落库: {str(product_row['coverage'])[:120]}"
+        assert coverage in unquote(product_row["coverage"] or ""), (
+            f"保障范围富文本未落库: {str(product_row['coverage'])[:120]}"
+        )
 
         _, gw_types = api.call("GET", "/gw/finance-product-type/list")
         assert business_ok(gw_types), gw_types
@@ -2889,6 +2881,7 @@ def test_finance_product_type_and_server(page: Page) -> None:
                 cur.execute("delete from finance_product_type where id=%s", (type_id,))
         db.commit()
         db.close()
+
 
 def _billing_input(page: Page, label: str):
     return page.locator(".billing-section .el-form-item").filter(has_text=label).locator("input").first
@@ -2948,6 +2941,7 @@ def test_billing_config_validation_without_write(page: Page) -> None:
     finally:
         db.close()
 
+
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
 @allure.title("PERM-146 价格导入：模板下载与非法文件解析拦截，不入库、不留悬挂记录")
@@ -2985,7 +2979,13 @@ def test_cost_import_template_and_invalid_parse(page: Page) -> None:
         dialog.get_by_role("button", name="下一步：上传文件", exact=True).click()
         upload = dialog.locator('input[type="file"]').first
         upload.set_input_files(
-            files=[{"name": f"{marker}.xlsx", "mimeType": "application/vnd.ms-excel", "buffer": b"PK\\x03\\x04autotest-not-a-workbook"}]
+            files=[
+                {
+                    "name": f"{marker}.xlsx",
+                    "mimeType": "application/vnd.ms-excel",
+                    "buffer": b"PK\\x03\\x04autotest-not-a-workbook",
+                }
+            ]
         )
         expect(dialog.get_by_text(f"{marker}.xlsx")).to_be_visible(timeout=15000)
 
@@ -3019,7 +3019,10 @@ def test_cost_import_template_and_invalid_parse(page: Page) -> None:
         assert leftover["total"] == 0, f"关闭弹窗应清理未确认的悬挂记录: {leftover}"
     finally:
         with db.cursor() as cur:
-            cur.execute("delete from cost_import_error where record_id in (select id from cost_import_record where file_name like %s)", (f"{marker}%",))
+            cur.execute(
+                "delete from cost_import_error where record_id in (select id from cost_import_record where file_name like %s)",
+                (f"{marker}%",),
+            )
             cur.execute("delete from cost_import_record where file_name like %s", (f"{marker}%",))
         db.commit()
         db.close()
@@ -3118,7 +3121,9 @@ def test_robot_type_and_info_lifecycle(page: Page) -> None:
         expect(row).to_be_visible(timeout=20000)
         assert type_name in row.inner_text(), f"列表未显示类型名: {row.inner_text()[:200]}"
 
-        _, gw_page = api.call("GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1})
+        _, gw_page = api.call(
+            "GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1}
+        )
         assert business_ok(gw_page), gw_page
         hits = [x for x in gw_page["data"]["list"] if str(x["id"]) == str(info_id)]
         assert hits, f"官网机器人列表未消费新增: {[x.get('name') for x in gw_page['data']['list']][:8]}"
@@ -3135,7 +3140,9 @@ def test_robot_type_and_info_lifecycle(page: Page) -> None:
         _enable_row_switch(page, info_name, f"/robot-info/{info_id}/0")
         off_row = db_row(db, "select enabled from robot_info where id=%s", (info_id,))
         assert int(off_row["enabled"]) == 0, off_row
-        _, gw_after = api.call("GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1})
+        _, gw_after = api.call(
+            "GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": type_id, "enabled": 1}
+        )
         assert not [x for x in gw_after["data"]["list"] if str(x["id"]) == str(info_id)], (
             f"停用后官网列表不应再返回: {gw_after['data']['list']}"
         )
@@ -3175,9 +3182,11 @@ def test_robot_info_required_guards(page: Page) -> None:
         before = db_row(db, "select count(*) as total from robot_info where deleted=0")
         page.on(
             "request",
-            lambda request: posts.append(request.url)
-            if request.method == "POST" and request.url.rstrip("/").endswith("/robot-info")
-            else None,
+            lambda request: (
+                posts.append(request.url)
+                if request.method == "POST" and request.url.rstrip("/").endswith("/robot-info")
+                else None
+            ),
         )
         _login_manager(page)
         _open_manager(page, ROBOT_INFO_ROUTE)
@@ -3240,15 +3249,23 @@ def test_robot_type_delete_blocked_when_in_use(page: Page) -> None:
         type_id = int(types["data"]["list"][0]["id"])
 
         mp4 = _mp4()
-        _, cover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.png", _png(), "image/png")})
-        _, video = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.mp4", mp4, "video/mp4")})
-        _, info = api.call("POST", "/robot-info", token=token, json_body={
-            "name": info_name, "typeId": type_id, "constructionScene": f"AUTOTEST场景{marker}",
-            "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
-            "cover": cover["data"]["uri"], "videoIntr": video["data"]["uri"],
-        })
+        _, cover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.png", _png(), "image/png")}
+        )
+        _, video = api.call("POST", "/sys/file/upload", token=token, files={"file": ("autotest.mp4", mp4, "video/mp4")})
+        _, info = api.call(
+            "POST",
+            "/robot-info",
+            token=token,
+            json_body={
+                "name": info_name,
+                "typeId": type_id,
+                "constructionScene": f"AUTOTEST场景{marker}",
+                "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
+                "cover": cover["data"]["uri"],
+                "videoIntr": video["data"]["uri"],
+            },
+        )
         assert business_ok(info), info
         _, infos = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": info_name})
         info_id = int(infos["data"]["list"][0]["id"])
@@ -3267,9 +3284,7 @@ def test_robot_type_delete_blocked_when_in_use(page: Page) -> None:
 
         def click_delete(row) -> Any:
             # deleteUrl 本身以 '/' 结尾，hooks 再拼 '/' + key，实际 URL 是 /robot-type//{id}
-            with page.expect_response(
-                lambda r: r.request.method == "DELETE" and "robot-type" in r.url
-            ) as info:
+            with page.expect_response(lambda r: r.request.method == "DELETE" and "robot-type" in r.url) as info:
                 row.get_by_role("button", name="删除", exact=True).click()
                 box = page.locator(".el-message-box").first
                 expect(box).to_be_visible(timeout=15000)
@@ -3300,9 +3315,7 @@ def test_robot_type_delete_blocked_when_in_use(page: Page) -> None:
         _enable_row_switch(page, info_name, f"/robot-info/{info_id}/0")
         info_row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
         expect(info_row).to_be_visible(timeout=20000)
-        with page.expect_response(
-            lambda r: r.request.method == "DELETE" and "/robot-info/" in r.url
-        ) as info_delete:
+        with page.expect_response(lambda r: r.request.method == "DELETE" and "/robot-info/" in r.url) as info_delete:
             info_row.get_by_role("button", name="删除", exact=True).click()
             info_box = page.locator(".el-message-box").first
             expect(info_box).to_be_visible(timeout=15000)
@@ -3351,24 +3364,35 @@ def test_robot_list_filter_combinations(page: Page) -> None:
     try:
         token = api.login()
         for key, tname in (("ta", type_a), ("tb", type_b)):
-            assert business_ok(api.call("POST", "/robot-type", token=token,
-                                        json_body={"name": tname, "sort": 5})[1])
-            _, page_rows = api.call("GET", "/robot-type/page", token=token,
-                                    params={"page": 1, "limit": 10, "name": tname})
+            assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": tname, "sort": 5})[1])
+            _, page_rows = api.call(
+                "GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": tname}
+            )
             ids[key] = int(page_rows["data"]["list"][0]["id"])
 
-        _, cover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.png", _png(), "image/png")})
-        _, video = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
+        _, cover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.png", _png(), "image/png")}
+        )
+        _, video = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.mp4", _mp4(), "video/mp4")}
+        )
         for key, iname, tid in (("a", info_a, ids["ta"]), ("b", info_b, ids["tb"])):
-            assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
-                "name": iname, "typeId": tid, "constructionScene": f"AUTOTEST场景{marker}",
-                "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
-                "cover": cover["data"]["uri"], "videoIntr": video["data"]["uri"],
-            })[1])
-            _, rows = api.call("GET", "/robot-info/page", token=token,
-                               params={"page": 1, "limit": 10, "name": iname})
+            assert business_ok(
+                api.call(
+                    "POST",
+                    "/robot-info",
+                    token=token,
+                    json_body={
+                        "name": iname,
+                        "typeId": tid,
+                        "constructionScene": f"AUTOTEST场景{marker}",
+                        "productAdvantages": f"<p>AUTOTEST优势{marker}</p>",
+                        "cover": cover["data"]["uri"],
+                        "videoIntr": video["data"]["uri"],
+                    },
+                )[1]
+            )
+            _, rows = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": iname})
             ids[key] = int(rows["data"]["list"][0]["id"])
         assert business_ok(api.call("PUT", f"/robot-info/{ids['b']}/0", token=token)[1])
 
@@ -3397,9 +3421,7 @@ def test_robot_list_filter_combinations(page: Page) -> None:
             raise AssertionError(f"下拉中未出现选项: {item_label} -> {option_text}; 可见选项={seen}")
 
         def query(wait_name: str | None = None) -> list[str]:
-            with page.expect_response(
-                lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
-            ) as info:
+            with page.expect_response(lambda r: "/robot-info/page" in r.url and r.request.method == "GET") as info:
                 page.get_by_role("button", name="查询", exact=True).click()
             payload = info.value.json()
             assert business_ok(payload), payload
@@ -3409,9 +3431,7 @@ def test_robot_list_filter_combinations(page: Page) -> None:
             return rows
 
         def reset() -> None:
-            with page.expect_response(
-                lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
-            ):
+            with page.expect_response(lambda r: "/robot-info/page" in r.url and r.request.method == "GET"):
                 page.get_by_role("button", name="重置", exact=True).click()
 
         # 1) 名称模糊：只命中 A
@@ -3435,9 +3455,7 @@ def test_robot_list_filter_combinations(page: Page) -> None:
         reset()
         pick("机器人类型", type_b)
         pick("状态", "正常")
-        with page.expect_response(
-            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
-        ) as combo:
+        with page.expect_response(lambda r: "/robot-info/page" in r.url and r.request.method == "GET") as combo:
             page.get_by_role("button", name="查询", exact=True).click()
         combo_rows = [r.inner_text() for r in page.locator(".el-table__body-wrapper tbody tr").all()]
         combo_url = combo.value.request.url
@@ -3453,9 +3471,7 @@ def test_robot_list_filter_combinations(page: Page) -> None:
         ranges.nth(0).fill(today)
         ranges.nth(1).fill(today)
         page.keyboard.press("Enter")
-        with page.expect_response(
-            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
-        ) as dated:
+        with page.expect_response(lambda r: "/robot-info/page" in r.url and r.request.method == "GET") as dated:
             page.get_by_role("button", name="查询", exact=True).click()
         dated_url = dated.value.request.url
         assert "createTimeStart" in dated_url and "createTimeEnd" in dated_url, dated_url
@@ -3463,12 +3479,12 @@ def test_robot_list_filter_combinations(page: Page) -> None:
         assert any(info_a in r for r in dated_rows), f"当天区间应命中新建数据: {dated_rows}"
 
         # 6) gw 一致性：同参只含 A；不带 enabled 时能查到停用的 B
-        _, gw_a = api.call("GET", "/gw/robot-info/page",
-                           params={"page": 1, "limit": 20, "typeId": ids["ta"], "enabled": 1})
+        _, gw_a = api.call(
+            "GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "typeId": ids["ta"], "enabled": 1}
+        )
         names = [x["name"] for x in gw_a["data"]["list"]]
         assert info_a in names and info_b not in names, names
-        _, gw_b = api.call("GET", "/gw/robot-info/page",
-                           params={"page": 1, "limit": 20, "name": info_b})
+        _, gw_b = api.call("GET", "/gw/robot-info/page", params={"page": 1, "limit": 20, "name": info_b})
         assert any(x["name"] == info_b for x in gw_b["data"]["list"]), gw_b["data"]["list"]
     finally:
         with db.cursor() as cur:
@@ -3482,6 +3498,7 @@ def test_robot_list_filter_combinations(page: Page) -> None:
             cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
         db.commit()
         db.close()
+
 
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
@@ -3502,27 +3519,38 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
     ids: dict[str, int] = {}
     try:
         token = api.login()
-        assert business_ok(api.call("POST", "/robot-type", token=token,
-                                    json_body={"name": type_name, "sort": 5})[1])
-        _, tpage = api.call("GET", "/robot-type/page", token=token,
-                            params={"page": 1, "limit": 10, "name": type_name})
+        assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": type_name, "sort": 5})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": type_name})
         ids["type"] = int(tpage["data"]["list"][0]["id"])
-        _, cover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.png", _png(), "image/png")})
-        _, video = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
-        _, vcover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest_vc.png", _png(), "image/png")})
+        _, cover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.png", _png(), "image/png")}
+        )
+        _, video = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.mp4", _mp4(), "video/mp4")}
+        )
+        _, vcover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest_vc.png", _png(), "image/png")}
+        )
         cover_uri = cover["data"]["uri"]
         video_uri = video["data"]["uri"]
         vcover_uri = vcover["data"]["uri"]
-        assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
-            "name": info_name, "typeId": ids["type"], "constructionScene": scene_old,
-            "productAdvantages": adv, "cover": cover_uri, "videoIntr": video_uri,
-            "videoCover": vcover_uri,
-        })[1])
-        _, irows = api.call("GET", "/robot-info/page", token=token,
-                            params={"page": 1, "limit": 10, "name": info_name})
+        assert business_ok(
+            api.call(
+                "POST",
+                "/robot-info",
+                token=token,
+                json_body={
+                    "name": info_name,
+                    "typeId": ids["type"],
+                    "constructionScene": scene_old,
+                    "productAdvantages": adv,
+                    "cover": cover_uri,
+                    "videoIntr": video_uri,
+                    "videoCover": vcover_uri,
+                },
+            )[1]
+        )
+        _, irows = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": info_name})
         ids["info"] = int(irows["data"]["list"][0]["id"])
 
         # 数据层基线：列表 page 不返回正文类字段，详情才全量
@@ -3537,9 +3565,7 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
         name_field = page.locator('input[placeholder*="机器人名称"]').first
         expect(name_field).to_be_visible(timeout=15000)
         name_field.fill(info_name)
-        with page.expect_response(
-            lambda r: "/robot-info/page" in r.url and r.request.method == "GET"
-        ):
+        with page.expect_response(lambda r: "/robot-info/page" in r.url and r.request.method == "GET"):
             page.get_by_role("button", name="查询", exact=True).click()
         row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=info_name).first
         expect(row).to_be_visible(timeout=15000)
@@ -3569,9 +3595,7 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
         scene_box = form_item(edit_dlg, "适用施工场景").locator("textarea").first
         expect(scene_box).to_have_value(scene_old)
         scene_box.fill(scene_new)
-        with page.expect_response(
-            lambda r: "/robot-info" in r.url and r.request.method == "PUT"
-        ) as saved:
+        with page.expect_response(lambda r: "/robot-info" in r.url and r.request.method == "PUT") as saved:
             edit_dlg.get_by_role("button", name="确定", exact=True).click()
         payload = saved.value.request.post_data_json
         assert payload["constructionScene"] == scene_new, payload
@@ -3583,8 +3607,7 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
         # 3) 库内：场景变了，视频/首帧/富文本都还在
         with db.cursor() as cur:
             cur.execute(
-                "select construction_scene, video_intr, video_cover, product_advantages"
-                " from robot_info where id=%s",
+                "select construction_scene, video_intr, video_cover, product_advantages from robot_info where id=%s",
                 (ids["info"],),
             )
             db_scene, db_video, db_vcover, db_adv = cur.fetchone()
@@ -3597,8 +3620,9 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
         _, gw_detail = api.call("GET", f"/gw/robot-info/{ids['info']}", token=token)
         assert gw_detail["data"]["constructionScene"] == scene_new, gw_detail["data"]
         assert gw_detail["data"]["videoCover"] == vcover_uri, gw_detail["data"]
-        _, gw_page = api.call("GET", "/gw/robot-info/page", token=token,
-                              params={"page": 1, "limit": 20, "name": info_name})
+        _, gw_page = api.call(
+            "GET", "/gw/robot-info/page", token=token, params={"page": 1, "limit": 20, "name": info_name}
+        )
         gw_row = [x for x in gw_page["data"]["list"] if x["name"] == info_name]
         assert gw_row and gw_row[0]["constructionScene"] == scene_new, gw_page["data"]["list"]
     finally:
@@ -3611,6 +3635,7 @@ def test_robot_info_edit_and_detail_echo(page: Page) -> None:
             cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
         db.commit()
         db.close()
+
 
 @allure.epic("官网前台")
 @allure.feature("机器人频道")
@@ -3636,31 +3661,39 @@ def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
     try:
         token = api.login()
         for key, tname in (("ta", type_a), ("tb", type_b)):
-            assert business_ok(api.call("POST", "/robot-type", token=token,
-                                        json_body={"name": tname, "sort": 5})[1])
-            _, tpage = api.call("GET", "/robot-type/page", token=token,
-                                params={"page": 1, "limit": 10, "name": tname})
+            assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": tname, "sort": 5})[1])
+            _, tpage = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": tname})
             ids[key] = int(tpage["data"]["list"][0]["id"])
-        _, cover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.png", _png(), "image/png")})
-        _, video = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.mp4", _mp4(), "video/mp4")})
+        _, cover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.png", _png(), "image/png")}
+        )
+        _, video = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.mp4", _mp4(), "video/mp4")}
+        )
         cover_uri = cover["data"]["uri"]
         video_uri = video["data"]["uri"]
         video_path = video_uri.lstrip("/")
         for key, iname, tid in (("a", info_a, ids["ta"]), ("b", info_b, ids["tb"])):
-            assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
-                "name": iname, "typeId": tid, "constructionScene": scene_a,
-                "productAdvantages": adv_a, "cover": cover_uri, "videoIntr": video_uri,
-            })[1])
-            _, rows = api.call("GET", "/robot-info/page", token=token,
-                               params={"page": 1, "limit": 10, "name": iname})
+            assert business_ok(
+                api.call(
+                    "POST",
+                    "/robot-info",
+                    token=token,
+                    json_body={
+                        "name": iname,
+                        "typeId": tid,
+                        "constructionScene": scene_a,
+                        "productAdvantages": adv_a,
+                        "cover": cover_uri,
+                        "videoIntr": video_uri,
+                    },
+                )[1]
+            )
+            _, rows = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": iname})
             ids[key] = int(rows["data"]["list"][0]["id"])
 
         def wait_list(call) -> str:
-            with page.expect_response(
-                lambda r: "/gw/robot-info/page" in r.url and "/api/" in r.url
-            ) as got:
+            with page.expect_response(lambda r: "/gw/robot-info/page" in r.url and "/api/" in r.url) as got:
                 call()
             return unquote(got.value.request.url)
 
@@ -3680,6 +3713,7 @@ def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
         reset_url = wait_list(lambda: page.get_by_text("重置", exact=True).click())
         assert "name=" not in reset_url, reset_url
         expect(cards.first).to_be_visible(timeout=15000)
+
         def pick_type(name: str) -> None:
             expect(page.locator(".robot_list .item").first).to_be_visible(timeout=20000)
             diag = ""
@@ -3746,19 +3780,20 @@ def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
         # 5) 停用后：列表与 gw 都隐藏，但详情直链仍可打开（现状契约，不做启用校验）
         assert business_ok(api.call("PUT", f"/robot-info/{ids['a']}/0", token=token)[1])
         # gw 本身不强制 enabled（前端列表固定传 enabled=1）：带参数才过滤，裸查仍能看到停用数据
-        _, gw_off = api.call("GET", "/gw/robot-info/page", token=token,
-                             params={"page": 1, "limit": 20, "name": info_a, "enabled": 1})
+        _, gw_off = api.call(
+            "GET", "/gw/robot-info/page", token=token, params={"page": 1, "limit": 20, "name": info_a, "enabled": 1}
+        )
         assert gw_off["data"]["total"] == 0, gw_off["data"]
-        _, gw_off_raw = api.call("GET", "/gw/robot-info/page", token=token,
-                                 params={"page": 1, "limit": 20, "name": info_a})
+        _, gw_off_raw = api.call(
+            "GET", "/gw/robot-info/page", token=token, params={"page": 1, "limit": 20, "name": info_a}
+        )
         assert gw_off_raw["data"]["total"] == 1, gw_off_raw["data"]
         page.goto(absolute_url("/robot/robotList"), wait_until="domcontentloaded", timeout=45000)
         expect(page.locator(".robot_list .item").first).to_be_visible(timeout=30000)
         page.locator("input[placeholder='请输入您要搜索的内容']").first.fill(info_a)
         wait_list(lambda: page.get_by_text("搜索", exact=True).click())
         expect(page.locator(".robot_list .item")).to_have_count(0)
-        page.goto(absolute_url(f"/robot/robotDetails/{ids['a']}"),
-                  wait_until="domcontentloaded", timeout=45000)
+        page.goto(absolute_url(f"/robot/robotDetails/{ids['a']}"), wait_until="domcontentloaded", timeout=45000)
         expect(page.locator("body")).to_contain_text(info_a, timeout=20000)
     finally:
         with db.cursor() as cur:
@@ -3772,6 +3807,7 @@ def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
             cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
         db.commit()
         db.close()
+
 
 @allure.epic("管理后台")
 @allure.feature("配置类表单")
@@ -3790,10 +3826,8 @@ def test_robot_type_edit_name_and_sort(page: Page) -> None:
     ids: dict[str, int] = {}
     try:
         token = api.login()
-        assert business_ok(api.call("POST", "/robot-type", token=token,
-                                    json_body={"name": old_name, "sort": 100})[1])
-        _, tpage = api.call("GET", "/robot-type/page", token=token,
-                            params={"page": 1, "limit": 10, "name": old_name})
+        assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": old_name, "sort": 100})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": old_name})
         ids["type"] = int(tpage["data"]["list"][0]["id"])
 
         _login_manager(page)
@@ -3801,9 +3835,7 @@ def test_robot_type_edit_name_and_sort(page: Page) -> None:
         name_field = page.locator('input[placeholder*="类型名称"]').first
         expect(name_field).to_be_visible(timeout=15000)
         name_field.fill(old_name)
-        with page.expect_response(
-            lambda r: "/robot-type/page" in r.url and r.request.method == "GET"
-        ):
+        with page.expect_response(lambda r: "/robot-type/page" in r.url and r.request.method == "GET"):
             page.get_by_role("button", name="查询", exact=True).click()
         row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=old_name).first
         expect(row).to_be_visible(timeout=15000)
@@ -3820,9 +3852,7 @@ def test_robot_type_edit_name_and_sort(page: Page) -> None:
         sort_box.fill("1")
         sort_box.blur()
 
-        with page.expect_response(
-            lambda r: "/robot-type" in r.url and r.request.method == "PUT"
-        ) as saved:
+        with page.expect_response(lambda r: "/robot-type" in r.url and r.request.method == "PUT") as saved:
             dlg.get_by_role("button", name="确定", exact=True).click()
         payload = saved.value.request.post_data_json
         # el-input-number 提交时把数字序列化成字符串，按数值比较即可
@@ -3883,10 +3913,8 @@ def test_robot_type_sort_should_order_list(page: Page) -> None:
     try:
         token = api.login()
         for key, name, sort in (("big", big, 9999), ("small", small, 1)):
-            assert business_ok(api.call("POST", "/robot-type", token=token,
-                                        json_body={"name": name, "sort": sort})[1])
-            _, tpage = api.call("GET", "/robot-type/page", token=token,
-                                params={"page": 1, "limit": 10, "name": name})
+            assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": name, "sort": sort})[1])
+            _, tpage = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": name})
             ids[key] = int(tpage["data"]["list"][0]["id"])
         for path in ("/robot-type/list", "/gw/robot-type/list"):
             _, listing = api.call("GET", path, token=token)
@@ -3922,20 +3950,28 @@ def test_public_robot_detail_not_found_degrade(page: Page) -> None:
         code, missing_resp = api.call("GET", "/gw/robot-info/2669999999999999999", token=token)
         assert code != 0 or not missing_resp.get("data"), missing_resp
 
-        assert business_ok(api.call("POST", "/robot-type", token=token,
-                                    json_body={"name": type_name, "sort": 5})[1])
-        _, tpage = api.call("GET", "/robot-type/page", token=token,
-                            params={"page": 1, "limit": 10, "name": type_name})
+        assert business_ok(api.call("POST", "/robot-type", token=token, json_body={"name": type_name, "sort": 5})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token, params={"page": 1, "limit": 10, "name": type_name})
         ids["type"] = int(tpage["data"]["list"][0]["id"])
-        _, cover = api.call("POST", "/sys/file/upload", token=token,
-                            files={"file": ("autotest.png", _png(), "image/png")})
-        assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
-            "name": info_name, "typeId": ids["type"], "constructionScene": f"AUTOTEST降级场景{marker}",
-            "productAdvantages": f"<p>AUTOTEST降级优势{marker}</p>",
-            "cover": cover["data"]["uri"], "videoIntr": cover["data"]["uri"],
-        })[1])
-        _, rows = api.call("GET", "/robot-info/page", token=token,
-                           params={"page": 1, "limit": 10, "name": info_name})
+        _, cover = api.call(
+            "POST", "/sys/file/upload", token=token, files={"file": ("autotest.png", _png(), "image/png")}
+        )
+        assert business_ok(
+            api.call(
+                "POST",
+                "/robot-info",
+                token=token,
+                json_body={
+                    "name": info_name,
+                    "typeId": ids["type"],
+                    "constructionScene": f"AUTOTEST降级场景{marker}",
+                    "productAdvantages": f"<p>AUTOTEST降级优势{marker}</p>",
+                    "cover": cover["data"]["uri"],
+                    "videoIntr": cover["data"]["uri"],
+                },
+            )[1]
+        )
+        _, rows = api.call("GET", "/robot-info/page", token=token, params={"page": 1, "limit": 10, "name": info_name})
         ids["info"] = int(rows["data"]["list"][0]["id"])
         with db.cursor() as cur:
             cur.execute("delete from robot_info where id=%s", (ids["info"],))
@@ -3965,4 +4001,742 @@ def test_public_robot_detail_not_found_degrade(page: Page) -> None:
             cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_%{marker}_U",))
             cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
         db.commit()
+        db.close()
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-28 运营服务域 5 个只冒烟菜单补齐：附加资料审核（协会侧）、消息通知、
+# 意向企业库、交易线索管理、协会用户管理。
+# 约束沿用：只造 AUTOTEST 前缀数据并物理清理；真实企业/协会数据一律只读。
+# ---------------------------------------------------------------------------
+
+SUBJOIN_ASS_ROUTE = "enterpriseManagement/additionalDataReview/index"
+NOTICE_ROUTE = "notice/index"
+INTENTION_ROUTE = "operationService/prospectiveEnterpriseLibrary/index"
+TRADE_LEAD_ROUTE = "operationService/tradeLeadManagement/index"
+ASS_USER_ROUTE = "operationService/assUserList/index"
+
+# 各菜单实际可用的登录账号（按 sys_role_menu 授权与接口实测，不从菜单名反推）：
+# 附加资料审核（协会侧）只有协会账号能看到自己协会的数据；
+# 消息通知/意向企业库/交易线索/协会用户管理只有平台角色与超管可见。
+ASS_MOBILE = settings.account_association
+PLATFORM_MOBILE = settings.test_account
+
+
+def _login_manager_as(page: Page, account: str) -> None:
+    """后台按指定账号登录：平台角色与协会角色的菜单/数据范围不同，不能一律用超管。"""
+    page.goto(settings.base_url, wait_until="domcontentloaded", timeout=40000)
+    page.wait_for_selector(".user-card", timeout=20000)
+    login(page, account=account)
+
+
+def _table_heads(page: Page) -> list[str]:
+    page.wait_for_selector(".el-table__header thead th", timeout=20000)
+    return [h.strip() for h in page.locator(".el-table__header thead th").all_inner_texts() if h.strip()]
+
+
+def _fill_search(page: Page, label: str, value: str) -> None:
+    """列表页搜索项：按 form-item 的 label 文本定位输入框（这些页面没有统一的关键词占位）。"""
+    item = page.locator(".el-form-item").filter(has_text=label).first
+    expect(item).to_be_visible(timeout=10000)
+    item.locator("input").first.fill(value)
+
+
+def _body_rows(page: Page):
+    return page.locator(".el-table__body-wrapper tbody tr")
+
+
+def _cell_text(row, index: int) -> str:
+    return (row.locator("td").nth(index).inner_text() or "").strip()
+
+
+def _row_by_first_cell(page: Page, text: str):
+    """按首列**完全相等**定位行。
+
+    不能用 `filter(has_text=...)`：后端搜索是模糊匹配，`AUTOTEST_x_1` 会同时命中 `AUTOTEST_x_1R`，
+    `.first` 取到的可能是另一行（曾因此点错行的「审核」，把不该审的数据审了）。
+    """
+    rows = _body_rows(page)
+    for i in range(rows.count()):
+        if _cell_text(rows.nth(i), 0) == text:
+            return rows.nth(i)
+    raise AssertionError(f"列表首列未找到完全等于 {text!r} 的行，当前共 {rows.count()} 行")
+
+
+@allure.title("PERM-156 协会侧附加资料审核：条数/字段/筛选与角色隔离（只读不审核）")
+@case("PERM-156", module="管理后台关键表单", layer="flow")
+def test_association_subjoin_review_console(page: Page, truth) -> None:
+    """`enterpriseManagement/additionalDataReview/index` 是协会视角，走 `/enterprise/subjoin/ass-page`。
+
+    与平台视角 `operationService/additionalDataReview/index`（走 `/enterprise/subjoin/page`，
+    多“所属协会/协会审核时间”两列）不是同一个页面，两个路由按角色互斥。
+    库内该协会 424 条全部 wait_review，都是真实企业数据，所以本用例只读、不点审核。
+    """
+    api = ChainApi()
+    ass_token = api.login(ASS_MOBILE)
+    platform_token = api.login(PLATFORM_MOBILE)
+    ass_id = int(truth.scalar("select org_id from sys_user where mobile=%s and deleted=0", (ASS_MOBILE,)))
+    db_total = int(
+        truth.scalar(
+            "select count(*) from enterprise_subjoin_review where ass_id=%s and deleted=0",
+            (ass_id,),
+        )
+    )
+    assert db_total > 0, "固定协会名下没有附加资料记录，用例前提不成立"
+
+    # 1) 接口条数 == 库内该协会记录数（ass-page 只按协会过滤，不按审核状态过滤）
+    resp, body = api.call("GET", "/enterprise/subjoin/ass-page", token=ass_token, params={"page": 1, "limit": 5})
+    assert resp.status_code == 200 and business_ok(body), f"ass-page 失败: {body}"
+    page_data = body["data"]
+    assert int(page_data["total"]) == db_total, f"ass-page total={page_data['total']} 库内={db_total}"
+    rows = page_data["list"]
+    assert len(rows) == 5, f"limit=5 应返回 5 条，实际 {len(rows)}"
+
+    # 2) 字段四层一致：接口出参 vs enterprise_subjoin_review
+    for row in rows[:3]:
+        rec = truth.rows(
+            "select info_type, review_status, enterprise_name from enterprise_subjoin_review where id=%s",
+            (int(row["id"]),),
+        )
+        assert rec, f"接口返回的记录在库内不存在: {row['id']}"
+        info_type, review_status, enterprise_name = rec[0]
+        assert row["infoType"] == info_type, row
+        assert row["reviewStatus"] == review_status, row
+        assert row["enterpriseName"] == enterprise_name, row
+
+    # 3) 两个筛选项真实生效
+    resp, body = api.call(
+        "GET",
+        "/enterprise/subjoin/ass-page",
+        token=ass_token,
+        params={"page": 1, "limit": 20, "infoType": "technology_service"},
+    )
+    filtered = body["data"]
+    assert all(r["infoType"] == "technology_service" for r in filtered["list"]), filtered["list"][:2]
+    assert 0 < int(filtered["total"]) < db_total, f"变更内容筛选未生效: {filtered['total']}"
+    resp, body = api.call(
+        "GET",
+        "/enterprise/subjoin/ass-page",
+        token=ass_token,
+        params={"page": 1, "limit": 5, "enterpriseName": "AUTOTEST_不存在的企业名"},
+    )
+    assert int(body["data"]["total"]) == 0, f"企业名筛选未生效: {body['data']['total']}"
+
+    # 4) 角色隔离：平台账号访问协会侧接口应被拒
+    resp, body = api.call("GET", "/enterprise/subjoin/ass-page", token=platform_token)
+    assert str(body.get("code")) == "403", f"平台账号不应能访问协会侧接口: {body}"
+
+    # 5) UI：协会账号能打开协会视角页面，列头与源码 tableDict 一致，待审核行有“审核”按钮
+    _login_manager_as(page, ASS_MOBILE)
+    _open_manager(page, SUBJOIN_ASS_ROUTE)
+    heads = _table_heads(page)
+    assert heads == ["所属公司", "变更内容", "提交时间", "操作"], heads
+    first = _body_rows(page).first
+    expect(first).to_be_visible(timeout=20000)
+    assert "审核" in first.inner_text(), f"wait_review 行应出现审核按钮: {first.inner_text()[:120]}"
+
+
+@allure.title("PERM-157 消息通知：本人消息隔离、已读状态筛选与详情已读副作用")
+@case("PERM-157", module="管理后台关键表单", layer="flow")
+def test_notice_msg_read_and_isolation(page: Page, truth) -> None:
+    """`GET /msg/page` 只按 `notify_object_id = 当前 userId` 过滤，不按 org_id；
+    `GET /msg/{id}` 会把 read_status 置 1 并 updateById（读接口带写副作用）。
+
+    为避免动到真实消息，本用例自造一条 `AUTOTEST_` 消息验证副作用，读完物理删除。
+    """
+    api = ChainApi()
+    token = api.login(PLATFORM_MOBILE)
+    uid = int(truth.scalar("select id from sys_user where mobile=%s and deleted=0", (PLATFORM_MOBILE,)))
+
+    # 1) 列表隔离 + 已读状态筛选
+    totals: dict[int, int] = {}
+    for read_status in (-1, 0, 1):
+        resp, body = api.call(
+            "GET", "/msg/page", token=token, params={"page": 1, "limit": 20, "readStatus": read_status}
+        )
+        assert resp.status_code == 200 and business_ok(body), f"msg/page 失败: {body}"
+        data = body["data"]
+        totals[read_status] = int(data["total"])
+        for row in data["list"]:
+            assert int(row["notifyObjectId"]) == uid, f"列表混入他人消息: {row}"
+            if read_status in (0, 1):
+                assert int(row["readStatus"]) == read_status, row
+    assert totals[-1] > 0, "平台账号没有消息，用例前提不成立"
+    assert totals[-1] >= totals[0] + totals[1], f"全部应不小于未读+已读: {totals}"
+
+    # 2) 详情已读副作用 + 幂等（自造消息，读完删除，不碰真实数据）
+    db = connect_db()
+    marker = _tag()
+    msg_id = new_id()
+    with db.cursor() as cur:
+        cur.execute(
+            """insert into notify_msg (id, notify_icon, notify_title, notify_content,
+               notify_object_type, notify_object_id, biz_type, biz_id, biz_status, read_status,
+               org_id, deleted, creator, create_time, show_type)
+               values (%s,'info',%s,'AUTOTEST 消息正文','platform',%s,'enterprise_user_info',
+                       0,'wait_audit',0,0,0,null,now(),'notify')""",
+            (msg_id, f"AUTOTEST_消息_{marker}", uid),
+        )
+    try:
+        resp, body = api.call("GET", f"/msg/{msg_id}", token=token)
+        assert resp.status_code == 200 and business_ok(body), f"msg 详情失败: {body}"
+        assert int(body["data"]["readStatus"]) == 1, f"详情应回已读: {body['data']}"
+        db_read = db_row(db, "select read_status from notify_msg where id=%s", (msg_id,))
+        assert db_read and int(db_read["read_status"]) == 1, f"库内未置已读: {db_read}"
+        resp, body = api.call("GET", f"/msg/{msg_id}", token=token)
+        assert int(body["data"]["readStatus"]) == 1, f"重复读取应幂等: {body['data']}"
+    finally:
+        with db.cursor() as cur:
+            cur.execute("delete from notify_msg where id=%s", (msg_id,))
+        db.close()
+
+    # 3) UI：默认全部 → 切“已读”后每一行状态列都是已读
+    _login_manager_as(page, PLATFORM_MOBILE)
+    _open_manager(page, NOTICE_ROUTE)
+    heads = _table_heads(page)
+    assert heads == ["通知标题", "状态", "类型", "通知时间"], heads
+    select = page.locator(".el-form-item .el-select").first
+    expect(select).to_be_visible(timeout=15000)
+    select.click()
+    option = (
+        page.locator(".el-select-dropdown:visible .el-select-dropdown__item")
+        .filter(has_text=re.compile(r"^已读$"))
+        .first
+    )
+    expect(option).to_be_visible(timeout=10000)
+    option.click()
+    with page.expect_response(_response_matcher("GET", "/msg/page"), timeout=30000):
+        page.get_by_role("button", name="查询", exact=True).click()
+    page.wait_for_timeout(1200)
+    rows = _body_rows(page)
+    assert rows.count() > 0, "已读筛选后不应为空（平台账号已有历史已读消息）"
+    for i in range(min(rows.count(), 5)):
+        assert _cell_text(rows.nth(i), 1) == "已读", _cell_text(rows.nth(i), 1)
+
+
+@pytest.mark.known_bug(
+    "BUG-057",
+    reason="GET /msg/{id} 无归属校验：任一账号可读他人消息并把它置为已读",
+)
+@allure.title("PERM-158 消息详情跨用户访问应被拒绝（当前 200 且改他人已读状态）")
+@case("PERM-158", module="管理后台关键表单", layer="boundary")
+def test_notice_msg_cross_user_forbidden() -> None:
+    """平台账号的消息 id 用协会账号去读：期望 403/404，实测 200 success 且把 read_status 改成 1。
+
+    根因：`NotifyMsgServiceImpl.read` 只做 `getByIdThrow(id)` 就 `setReadStatus(1)`，
+    没有比对 `notify_object_id` 与 `SecurityUser.getUserId()`，也没有 org 限制。
+    """
+    api = ChainApi()
+    ass_token = api.login(ASS_MOBILE)
+    db = connect_db()
+    try:
+        owner = db_row(db, "select id from sys_user where mobile=%s and deleted=0", (PLATFORM_MOBILE,))
+        assert owner, "平台账号不存在"
+        marker = _tag()
+        msg_id = new_id()
+        with db.cursor() as cur:
+            cur.execute(
+                """insert into notify_msg (id, notify_icon, notify_title, notify_content,
+                   notify_object_type, notify_object_id, biz_type, biz_id, biz_status, read_status,
+                   org_id, deleted, creator, create_time, show_type)
+                   values (%s,'info',%s,'AUTOTEST 越权探针正文','platform',%s,'enterprise_user_info',
+                           0,'wait_audit',0,0,0,null,now(),'notify')""",
+                (msg_id, f"AUTOTEST_越权_{marker}", int(owner["id"])),
+            )
+        try:
+            resp, body = api.call("GET", f"/msg/{msg_id}", token=ass_token)
+            code = str(body.get("code"))
+            current = db_row(db, "select read_status from notify_msg where id=%s", (msg_id,))
+            assert code in ("403", "404"), (
+                f"协会账号读取平台账号消息未被拒: HTTP {resp.status_code} code={code} "
+                f"msg={body.get('msg')}；库内 read_status={current['read_status'] if current else None}"
+            )
+        finally:
+            with db.cursor() as cur:
+                cur.execute("delete from notify_msg where id=%s", (msg_id,))
+    finally:
+        db.close()
+
+
+def _seed_intention(db, marker: str) -> tuple[int, str]:
+    """造一条 AUTOTEST 意向企业（status=01 未联系、行业 200 建筑服务业）。"""
+    eid = new_id()
+    name = f"AUTOTEST_意向企业_{marker}"
+    with db.cursor() as cur:
+        cur.execute(
+            """insert into intention_enterprise (id, industry_id, professional_id, contact, phone,
+               enterprise_name, status, remark, create_time, creator, update_time, updater, deleted)
+               values (%s, 200, '[]', 'AUTOTEST联系人', '17413880000', %s, '01', null, now(), 0, now(), 0, 0)""",
+            (eid, name),
+        )
+    return eid, name
+
+
+def _drop_intention(db, eid: int) -> None:
+    with db.cursor() as cur:
+        cur.execute("delete from intention_enterprise where id=%s", (eid,))
+
+
+@allure.title("PERM-159 意向企业库：列表筛选、后台改状态、中文备注 → 接口/库/列表三层一致")
+@case("PERM-159", module="管理后台关键表单", layer="flow")
+def test_intention_library_status_and_remark(page: Page) -> None:
+    """`PUT /intention-enterprise/{id}/status/{status}` 与 `/remark/{remark}` 都是路径参数。
+
+    后台页面前端把 `{base}/{id}/` + `/status/{v}` 拼成双斜杠；经 3200 网关会规范化，
+    所以 UI 路径正常（实测 200），直连 7400 未规范化会 400 —— 接口层断言用单斜杠。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    eid, name = _seed_intention(db, marker)
+    try:
+        token = api.login(PLATFORM_MOBILE)
+
+        # 1) 列表筛选三层一致：企业名 + 状态 + 行业
+        resp, body = api.call(
+            "GET",
+            "/intention-enterprise/page",
+            token=token,
+            params={"page": 1, "limit": 10, "enterpriseName": name},
+        )
+        assert business_ok(body), body
+        data = body["data"]
+        assert int(data["total"]) == 1, f"企业名筛选应命中 1 条: {data['total']}"
+        row = data["list"][0]
+        assert row["status"] == "01" and row["statusName"] == "未联系", row
+        assert row["industryName"] == "建筑服务业", row
+        resp, body = api.call(
+            "GET",
+            "/intention-enterprise/page",
+            token=token,
+            params={"page": 1, "limit": 10, "enterpriseName": name, "status": "02"},
+        )
+        assert int(body["data"]["total"]) == 0, "status=02 时不应命中 status=01 的记录"
+
+        # 2) 后台 UI 改状态：01 未联系 → 02 跟进中（UI → 请求体 → 库 → 列表）
+        _login_manager_as(page, PLATFORM_MOBILE)
+        _open_manager(page, INTENTION_ROUTE)
+        heads = _table_heads(page)
+        assert heads == [
+            "企业名称",
+            "行业类型",
+            "专业方向",
+            "联系人",
+            "联系人手机号",
+            "创建时间",
+            "状态",
+            "备注",
+            "操作",
+        ], heads
+        _fill_search(page, "企业名称", name)
+        with page.expect_response(_response_matcher("GET", "/intention-enterprise/page"), timeout=30000):
+            page.get_by_role("button", name="查询", exact=True).click()
+        target = _body_rows(page).filter(has_text=name).first
+        expect(target).to_be_visible(timeout=20000)
+        target.get_by_role("button", name="修改状态", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("修改状态", exact=True).first).to_be_visible(timeout=10000)
+        radios = [t.strip() for t in dialog.locator(".el-radio").all_inner_texts()]
+        assert radios == ["未联系", "跟进中", "已注册", "暂无意向"], radios
+        dialog.locator(".el-radio").filter(has_text="跟进中").first.click()
+        with page.expect_response(_response_matcher("PUT", "/status/02"), timeout=30000) as info:
+            dialog.get_by_role("button", name="确定", exact=True).click()
+        resp = info.value
+        assert resp.status == 200 and business_ok(resp.json()), f"改状态失败: {resp.text()[:300]}"
+        record = db_row(db, "select status from intention_enterprise where id=%s", (eid,))
+        assert record and record["status"] == "02", f"库内状态未更新: {record}"
+        expect(target.locator("td").nth(6)).to_have_text("跟进中", timeout=15000)
+
+        # 3) 中文备注：接口 → 库 → 列表回显
+        token = api.login(PLATFORM_MOBILE)  # 后台 UI 登录会挤掉 API token
+        remark = f"AUTOTEST备注-中文{marker}"
+        resp, body = api.call(
+            "PUT",
+            f"/intention-enterprise/{eid}/remark/{quote(remark)}",
+            token=token,
+            json_body={"msgTxt": "操作成功"},
+        )
+        assert resp.status_code == 200 and business_ok(body), f"备注失败: {body}"
+        record = db_row(db, "select remark from intention_enterprise where id=%s", (eid,))
+        assert record and record["remark"] == remark, f"备注未落库: {record}"
+        resp, body = api.call(
+            "GET",
+            "/intention-enterprise/page",
+            token=token,
+            params={"page": 1, "limit": 10, "enterpriseName": name},
+        )
+        assert body["data"]["list"][0]["remark"] == remark, body["data"]["list"][0]
+    finally:
+        _drop_intention(db, eid)
+        db.close()
+
+
+@pytest.mark.known_bug(
+    "BUG-058",
+    reason="意向企业备注走路径参数，内容含 '/' 时被切成多级路径，接口 404 且不落库",
+)
+@allure.title("PERM-160 意向企业备注含斜杠应能保存（当前 404、库内不变）")
+@case("PERM-160", module="管理后台关键表单", layer="boundary")
+def test_intention_remark_with_slash(page: Page) -> None:
+    """备注是自由文本，但 `PUT /intention-enterprise/{id}/remark/{remark}` 把整段文本塞进 path：
+    出现 `/` 时 Spring 认为是多级路径 → 404 Not Found，页面只弹错误、库内 remark 仍是旧值。
+    走后台 UI 的真实操作路径复现（用户输入「AUTOTEST备注/xxx」这类含分隔符的文本很常见）。
+    """
+    db = connect_db()
+    marker = _tag()
+    eid, name = _seed_intention(db, marker)
+    remark = f"AUTOTEST备注/{marker}"
+    try:
+        _login_manager_as(page, PLATFORM_MOBILE)
+        _open_manager(page, INTENTION_ROUTE)
+        _fill_search(page, "企业名称", name)
+        with page.expect_response(_response_matcher("GET", "/intention-enterprise/page"), timeout=30000):
+            page.get_by_role("button", name="查询", exact=True).click()
+        target = _body_rows(page).filter(has_text=name).first
+        expect(target).to_be_visible(timeout=20000)
+        target.get_by_role("button", name="备注", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("修改备注", exact=True).first).to_be_visible(timeout=10000)
+        _fill_textarea(dialog, "备注", remark)
+        with page.expect_response(
+            lambda r: "intention-enterprise" in r.url and r.request.method == "PUT", timeout=30000
+        ) as info:
+            dialog.get_by_role("button", name="确定", exact=True).click()
+        resp = info.value
+        record = db_row(db, "select remark from intention_enterprise where id=%s", (eid,))
+        assert resp.status == 200 and (record or {}).get("remark") == remark, (
+            f"备注含斜杠保存失败: HTTP {resp.status} url={resp.url} 响应={resp.text()[:200]} 库内={record}"
+        )
+    finally:
+        _drop_intention(db, eid)
+        db.close()
+
+
+@pytest.mark.known_bug(
+    "BUG-059",
+    reason="意向企业备注超过 varchar(255) 时返回 500101 系统繁忙，未做长度校验",
+)
+@allure.title("PERM-161 意向企业备注超长应给长度校验提示（当前 500101 系统繁忙）")
+@case("PERM-161", module="管理后台关键表单", layer="boundary")
+def test_intention_remark_too_long() -> None:
+    """`intention_enterprise.remark` 是 varchar(255)，接口没做长度校验：
+    传 300 字直接落库失败，被全局兜底成「系统繁忙, 请稍后再试」(500101)，前端只能看到 500。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    eid, _ = _seed_intention(db, marker)
+    try:
+        token = api.login(PLATFORM_MOBILE)
+        resp, body = api.call(
+            "PUT",
+            f"/intention-enterprise/{eid}/remark/{quote('长' * 300)}",
+            token=token,
+            json_body={"msgTxt": "操作成功"},
+        )
+        code = str(body.get("code"))
+        assert code.startswith("400"), (
+            f"超长备注应返回明确的参数校验错误，实测 HTTP {resp.status_code} code={code} msg={body.get('msg')}"
+        )
+    finally:
+        _drop_intention(db, eid)
+        db.close()
+
+
+@pytest.mark.known_bug(
+    "BUG-060",
+    reason="意向企业状态无字典值域校验，传 99 也能落库，列表状态列变空",
+)
+@allure.title("PERM-162 意向企业状态非法值应被拒绝（当前 99 落库、列表状态空白）")
+@case("PERM-162", module="管理后台关键表单", layer="boundary")
+def test_intention_status_invalid_value() -> None:
+    """`intention_enterprise_status` 只有 01/02/03/04，`updateStatus` 直接 updateById 不校验值域：
+
+    传 99 返回 success 并落库，随后列表 `statusName` 取不到字典 → 状态列显示空。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    eid, name = _seed_intention(db, marker)
+    try:
+        token = api.login(PLATFORM_MOBILE)
+        resp, body = api.call(
+            "PUT", f"/intention-enterprise/{eid}/status/99", token=token, json_body={"msgTxt": "操作成功"}
+        )
+        record = db_row(db, "select status from intention_enterprise where id=%s", (eid,))
+        assert str(body.get("code")).startswith("400"), (
+            f"非法状态值应被拒绝，实测 HTTP {resp.status_code} code={body.get('code')} "
+            f"msg={body.get('msg')} 库内 status={(record or {}).get('status')}"
+        )
+    finally:
+        _drop_intention(db, eid)
+        db.close()
+
+
+@allure.title("PERM-163 交易线索管理：列表筛选/分页与库内一致，详情接口当前无角色可读")
+@case("PERM-163", module="管理后台关键表单", layer="flow")
+def test_trade_lead_list_console(page: Page, truth) -> None:
+    """页面是纯只读列表（源码 44 行，无写按钮、无详情入口）。
+
+    `GET /trade-lead/{id}` 存在但要求 `operationService:tradeLeadManagement:index:info`，
+    当前没有任何角色被授予该权限，前端也不调用 —— 按现状契约断言 403，避免把死接口当正常能力。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    lid = new_id()
+    phone = f"1741388{marker[-4:]}"
+    product = f"AUTOTEST_交易线索_{marker}"
+    with db.cursor() as cur:
+        cur.execute(
+            """insert into trade_lead (id, product_name, contact_name, contact_phone, company_name,
+               submit_time, creator, create_time, updater, update_time, deleted)
+               values (%s,%s,'AUTOTEST联系人',%s,'AUTOTEST公司',now(),null,now(),null,now(),0)""",
+            (lid, product, phone),
+        )
+    try:
+        token = api.login(PLATFORM_MOBILE)
+        db_total = int(truth.scalar("select count(*) from trade_lead where deleted=0"))
+
+        # 1) 列表总数与库内一致、字段一致
+        resp, body = api.call("GET", "/trade-lead/page", token=token, params={"page": 1, "limit": 10})
+        assert resp.status_code == 200 and business_ok(body), f"trade-lead/page 失败: {body}"
+        assert int(body["data"]["total"]) == db_total, f"列表总数 {body['data']['total']} 库内 {db_total}"
+
+        # 2) 联系人电话筛选：命中集合全部等于入参
+        resp, body = api.call(
+            "GET", "/trade-lead/page", token=token, params={"page": 1, "limit": 10, "contactPhone": phone}
+        )
+        data = body["data"]
+        assert int(data["total"]) >= 1, f"按手机号筛选应命中造的数据: {data['total']}"
+        assert all(r["contactPhone"] == phone for r in data["list"]), data["list"][:2]
+        assert any(r["productName"] == product for r in data["list"]), data["list"][:2]
+
+        # 3) 无结果筛选与分页边界
+        resp, body = api.call(
+            "GET", "/trade-lead/page", token=token, params={"page": 1, "limit": 10, "contactPhone": "19999999999"}
+        )
+        assert int(body["data"]["total"]) == 0, body["data"]["total"]
+        resp, body = api.call("GET", "/trade-lead/page", token=token, params={"page": 1, "limit": 1})
+        assert len(body["data"]["list"]) == 1, body["data"]["list"]
+
+        # 4) 详情接口现状：平台角色无 :info 权限 → 403（前端不使用该接口）
+        resp, body = api.call("GET", f"/trade-lead/{lid}", token=token)
+        assert str(body.get("code")) == "403", f"详情接口权限契约变化: {body}"
+
+        # 5) UI：列头与源码 tableDict 一致，新造线索可被手机号检索到
+        _login_manager_as(page, PLATFORM_MOBILE)
+        _open_manager(page, TRADE_LEAD_ROUTE)
+        heads = _table_heads(page)
+        assert heads == ["ID", "采购商品名称", "联系人姓名", "联系人电话", "公司名称/个体户名称", "提交时间"], heads
+        _fill_search(page, "联系人电话", phone)
+        with page.expect_response(_response_matcher("GET", "/trade-lead/page"), timeout=30000):
+            page.get_by_role("button", name="查询", exact=True).click()
+        row = _body_rows(page).filter(has_text=product).first
+        expect(row).to_be_visible(timeout=20000)
+        assert _cell_text(row, 3) == phone, _cell_text(row, 3)
+    finally:
+        with db.cursor() as cur:
+            cur.execute("delete from trade_lead where id=%s", (lid,))
+        db.close()
+
+
+def _free_test_mobile(db) -> str:
+    """在 1741388xxxx 测试段里找一个 sys_user 未占用的号码。"""
+    for _ in range(20):
+        phone = new_test_mobile()
+        if not db_row(db, "select id from sys_user where mobile=%s", (phone,)):
+            return phone
+    raise AssertionError("测试段号码连续生成 20 次均被占用")
+
+
+def _seed_wait_review_association(db, marker: str, *, with_user: bool = True) -> dict:
+    """造待审核协会；`with_user=True` 时补协会账号（前台注册流程会同时建账号）。"""
+    aid = new_id()
+    name = f"AUTOTEST_协会_{marker}"[:128]
+    phone = _free_test_mobile(db)
+    with db.cursor() as cur:
+        cur.execute(
+            """insert into industry_association (id, name, contact_name, contact_phone, review_status,
+               review_remark, org_id, deleted, creator, create_time, updater, update_time, logo)
+               values (%s,%s,'自动化',%s,'wait_review','',0,0,0,now(),0,now(),null)""",
+            (aid, name, phone),
+        )
+        if not with_user:
+            return {"id": aid, "name": name, "phone": phone, "user_id": None}
+        uid = new_id()
+        cur.execute(
+            """insert into sys_org (id, name, pid, deleted, creator, create_time, updater, update_time)
+               values (%s,%s,0,0,0,now(),0,now())""",
+            (aid, name),
+        )
+        cur.execute(
+            """insert into sys_user (id, username, mobile, org_id, status, deleted, creator,
+               create_time, updater, update_time, review_status, type)
+               values (%s,%s,%s,%s,1,0,0,now(),0,now(),0,2)""",
+            (uid, f"autotest_ass_{marker}", phone, aid),
+        )
+    return {"id": aid, "name": name, "phone": phone, "user_id": uid}
+
+
+def _drop_association(db, ass: dict) -> None:
+    with db.cursor() as cur:
+        cur.execute("delete from enterprise_association_ref where ass_id=%s", (ass["id"],))
+        if ass.get("user_id"):
+            cur.execute("delete from sys_user_role where user_id=%s", (ass["user_id"],))
+            cur.execute("delete from sys_user where id=%s", (ass["user_id"],))
+        else:
+            cur.execute("delete from sys_user where mobile=%s", (ass["phone"],))
+            cur.execute(
+                "delete from sys_user_role where user_id in (select id from sys_user where mobile=%s)", (ass["phone"],)
+            )
+        cur.execute("delete from sys_org where id=%s", (ass["id"],))
+        cur.execute("delete from industry_association where id=%s", (ass["id"],))
+
+
+@allure.title("PERM-164 协会用户管理：后台添加即通过并建账号；待审协会审核通过/驳回四层联动")
+@case("PERM-164", module="管理后台关键表单", layer="flow")
+def test_association_user_management_review(page: Page) -> None:
+    """三条真实链路，全部只动 AUTOTEST 数据：
+
+    ① 后台「添加」走 `POST /association`：`IndustryAssociationServiceImpl.save` 直接把
+       `review_status` 置 `review_pass`，同时建 `sys_org` + `sys_user(type=2)` + 协会角色；
+    ② 待审协会「审核 → 通过」走 `PUT /association/review/{id}`，库内 review_pass，
+       账号 review_status 置 1 并补 `协会用户` 角色；
+    ③ 待审协会「审核 → 不通过」必须带审核备注（缺备注后端 400101「请填写审核备注」）。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    created = _seed_wait_review_association(db, marker)
+    rejected = _seed_wait_review_association(db, f"{marker}R")
+    added: dict | None = None
+    try:
+        # ① UI 添加协会：填 3 个必填项 → POST /association → 库内 review_pass + 账号生成
+        _login_manager_as(page, PLATFORM_MOBILE)
+        _open_manager(page, ASS_USER_ROUTE)
+        heads = _table_heads(page)
+        assert heads == ["协会名称", "联系人", "联系电话", "企业数量", "创建时间", "操作"], heads
+        page.get_by_role("button", name="添加", exact=True).click()
+        dialog = _dialog(page)
+        expect(dialog.get_by_text("新增协会入驻", exact=True).first).to_be_visible(timeout=10000)
+        phone = _free_test_mobile(db)
+        new_name = f"AUTOTEST_协会新增_{marker}"[:128]
+        _fill_text(dialog, "协会名称", new_name)
+        _fill_text(dialog, "联系人", "自动化")
+        _fill_text(dialog, "联系电话", phone)
+        with page.expect_response(_response_matcher("POST", "/association"), timeout=30000) as info:
+            dialog.get_by_role("button", name="确定", exact=True).click()
+        resp = info.value
+        assert resp.status == 200 and business_ok(resp.json()), f"新增协会失败: {resp.text()[:300]}"
+        row = db_row(db, "select id, review_status from industry_association where name=%s", (new_name,))
+        assert row and row["review_status"] == "review_pass", f"后台添加应直接通过: {row}"
+        added = {
+            "id": int(row["id"]),
+            "name": new_name,
+            "phone": phone,
+            "user_id": None,
+        }
+        user = db_row(db, "select id, type, org_id from sys_user where mobile=%s", (phone,))
+        assert user and int(user["type"]) == 2 and int(user["org_id"]) == added["id"], (
+            f"添加协会应生成 type=2 协会账号: {user}"
+        )
+        added["user_id"] = int(user["id"])
+
+        # ② 待审协会审核通过（UI）：审核按钮只在 wait_review 行出现
+        _open_manager(page, ASS_USER_ROUTE)
+        _fill_search(page, "协会", created["name"])
+        with page.expect_response(_response_matcher("GET", "/association/page"), timeout=30000):
+            page.get_by_role("button", name="查询", exact=True).click()
+        target = _row_by_first_cell(page, created["name"])
+        expect(target).to_be_visible(timeout=20000)
+        target.get_by_role("button", name="审核", exact=True).click()
+        audit = _dialog(page)
+        expect(audit.get_by_text("审核结果", exact=True)).to_be_visible(timeout=10000)
+        with page.expect_response(
+            _response_matcher("PUT", f"/association/review/{created['id']}"), timeout=30000
+        ) as info:
+            audit.get_by_role("button", name="确定", exact=True).click()
+        resp = info.value
+        assert resp.status == 200 and business_ok(resp.json()), f"审核通过失败: {resp.text()[:300]}"
+        sent = resp.request.post_data_json
+        assert sent["reviewStatus"] == "review_pass", f"审核请求体不符: {sent}"
+        status = db_row(db, "select review_status from industry_association where id=%s", (created["id"],))
+        assert status and status["review_status"] == "review_pass", status
+        user = db_row(db, "select review_status from sys_user where id=%s", (created["user_id"],))
+        assert user and int(user["review_status"]) == 1, f"审核通过后账号状态应为 1: {user}"
+        with db.cursor() as cur:
+            cur.execute("select role_id from sys_user_role where user_id=%s", (created["user_id"],))
+            roles = [r[0] for r in cur.fetchall()]
+        assert 2397462900855357440 in [int(r) for r in roles], f"审核通过后应补协会用户角色: {roles}"
+
+        # ③ 驳回：缺备注被拒 → 带备注落库 → 列表出现“驳回原因”
+        api_token = api.login(PLATFORM_MOBILE)  # UI 登录会挤掉 API token
+        resp, body = api.call(
+            "PUT",
+            f"/association/review/{rejected['id']}",
+            token=api_token,
+            json_body={"reviewStatus": "review_not_pass"},
+        )
+        assert str(body.get("code")) == "400101" and "审核备注" in str(body.get("msg")), f"驳回不带备注应被拒: {body}"
+        resp, body = api.call(
+            "PUT",
+            f"/association/review/{rejected['id']}",
+            token=api_token,
+            json_body={"reviewStatus": "review_not_pass", "reviewRemark": f"AUTOTEST驳回_{marker}"},
+        )
+        assert business_ok(body), f"带备注驳回失败: {body}"
+        status = db_row(
+            db, "select review_status, review_remark from industry_association where id=%s", (rejected["id"],)
+        )
+        assert status and status["review_status"] == "review_not_pass", status
+        assert status["review_remark"] == f"AUTOTEST驳回_{marker}", status
+
+        _login_manager_as(page, PLATFORM_MOBILE)
+        _open_manager(page, ASS_USER_ROUTE)
+        _fill_search(page, "协会", rejected["name"])
+        with page.expect_response(_response_matcher("GET", "/association/page"), timeout=30000):
+            page.get_by_role("button", name="查询", exact=True).click()
+        row = _row_by_first_cell(page, rejected["name"])
+        expect(row).to_be_visible(timeout=20000)
+        text = row.inner_text()
+        assert "驳回原因" in text, f"驳回行应出现「驳回原因」按钮: {text[:160]}"
+        assert "重审" in text, f"驳回行应出现「重审」按钮: {text[:160]}"
+    finally:
+        _drop_association(db, created)
+        _drop_association(db, rejected)
+        if added:
+            _drop_association(db, added)
+        db.close()
+
+
+@pytest.mark.known_bug(
+    "BUG-061",
+    reason="协会审核通过要求 contact_phone 已有 sys_user，缺失时 NPE 抛 500101 而不是参数错误",
+)
+@allure.title("PERM-165 协会审核通过时缺少对应账号应给明确提示（当前空指针 500101）")
+@case("PERM-165", module="管理后台关键表单", layer="boundary")
+def test_association_review_without_account() -> None:
+    """`IndustryAssociationServiceImpl.updateUser` 直接 `userService.lambdaQuery().one().getId()`：
+
+    contact_phone 没有对应 sys_user 时 one() 为 null → NPE，被兜底成「后台代码出错, 空指针异常」。
+    历史遗留协会（早期注册未建账号/账号被清）在后台点「通过」会直接 500，无法完成审核。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    ass = _seed_wait_review_association(db, f"{marker}N", with_user=False)
+    try:
+        token = api.login(PLATFORM_MOBILE)
+        resp, body = api.call(
+            "PUT", f"/association/review/{ass['id']}", token=token, json_body={"reviewStatus": "review_pass"}
+        )
+        code = str(body.get("code"))
+        status = db_row(db, "select review_status from industry_association where id=%s", (ass["id"],))
+        assert code.startswith("400"), (
+            f"缺少账号时应返回明确的业务校验错误，实测 HTTP {resp.status_code} code={code} "
+            f"msg={body.get('msg')} 库内 review_status={(status or {}).get('review_status')}"
+        )
+    finally:
+        _drop_association(db, ass)
         db.close()
