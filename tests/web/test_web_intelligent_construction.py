@@ -327,17 +327,19 @@ def test_tech_title_6(ic) -> None:
 @case("IC-W-025", module=MODULE, layer="code")
 def test_tech_images(ic) -> None:
     ic.lazy_load()
-    imgs = ic.page.evaluate(
-        """(t) => {
-          const el = [...document.querySelectorAll('div')].find(e => e.children.length === 0 &&
-            (e.textContent||'').trim() === t);
-          const sec = el && el.closest('section');
-          return sec ? [...sec.querySelectorAll('img')]
-            .map(i => ({nw: i.naturalWidth, ok: i.complete})) : [];
-        }""", "智能建造新技术新产品")
-    assert imgs, "技术产品卡内未找到图片"
-    bad = [i for i in imgs if not i["ok"] or not i["nw"]]
-    assert not bad, f"有 {len(bad)} 张技术产品图未加载"
+
+    def getter():
+        return ic.page.evaluate(
+            """(t) => {
+              const el = [...document.querySelectorAll('div')].find(e => e.children.length === 0 &&
+                (e.textContent||'').trim() === t);
+              const sec = el && el.closest('section');
+              return sec ? [...sec.querySelectorAll('img')]
+                .map(i => ({nw: i.naturalWidth, ok: i.complete})) : [];
+            }""", "智能建造新技术新产品")
+
+    # 图片是异步下载的，一次性读取会把「还在加载」误判成未加载，改为轮询到全部完成
+    imgs = poll_until(ic.page, getter, lambda i: not i["ok"] or not i["nw"], "技术产品图")
 
 
 @allure.story(MODULE)
