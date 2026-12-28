@@ -318,11 +318,9 @@ def test_cards_hover(hall) -> None:
 @allure.title("SUP-W-024 商品卡图片加载完成")
 @case("SUP-W-024", module=MODULE, layer="quality")
 def test_cards_images(hall) -> None:
-    # 落地页商品卡是懒加载：先滚动到底把 5 个分区都触发一遍，再判图片是否真的下载完成
-    for ratio in (0.3, 0.6, 1.0):
-        hall.page.evaluate(f"() => window.scrollTo(0, document.body.scrollHeight * {ratio})")
-        settle(hall.page)
-    assert_images_loaded(hall.page, "article img", "落地页商品图")
+    # 落地页商品卡是队列懒加载（每屏 4 并发）：必须逐卡滚入视口触发，跳跃滚动会让中间卡片永不加载
+    hall.lazy_load()
+    assert_images_loaded(hall.page, "article img", "落地页商品图", timeout_s=40.0)
 
 
 @allure.story(MODULE)

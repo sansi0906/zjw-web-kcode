@@ -299,6 +299,21 @@ class SupplyLanding(SupplyBase):
         cursor = card.evaluate("el => getComputedStyle(el).cursor")
         return {"cursor": cursor, "before": before, "after": after}
 
+    def lazy_load(self) -> None:
+        """逐张把商品卡滚进视口，触发队列懒加载并等图片开始下载。
+
+        2026-12-28 前端上线图片懒加载（`components/AppImage.vue` + `utils/imageQueue.ts`）：
+        卡片图 `queued` 且初始 `src` 为空，靠 IntersectionObserver 进视口后才排队取图。
+        因此**跳跃式** `scrollTo(height * ratio)` 会让中间卡片永不进入视口、一直无 src，
+        后续「图片是否加载完成」的断言会误判成破图。必须逐卡滚入视口。
+        """
+        cards = self.page.locator("article")
+        count = cards.count()
+        for i in range(count):
+            cards.nth(i).scroll_into_view_if_needed(timeout=8000)
+            self.page.wait_for_timeout(80)
+        settle(self.page)
+
     def boxes_of_cards(self) -> list[dict]:        return self.page.evaluate(
             """() => {const vis=e=>{const r=e.getBoundingClientRect();return r.width>2&&r.height>2;};
               return [...document.querySelectorAll('article')].filter(vis).map(a=>{

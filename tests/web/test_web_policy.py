@@ -63,6 +63,22 @@ def test_policy_heading(floor) -> None:
     assert heading["subtitle"] == cfg["subtitle"], f"副标题不符: {heading['subtitle']}"
 
 
+def _promo_backgrounds(page) -> list[str]:
+    """楼层内已写入 background-image 的元素（宽度 > 100）。
+
+    2026-12-28 起首页左侧宣传图改为 `v-lazy-background` 懒加载：
+    楼层进入视口才 `new Image()` 预载、成功后把 url 写进内联 style，
+    所以直接读 style 会读到空值，必须先滚进视口再轮询。
+    """
+    return page.evaluate(
+        """(sel) => [...document.querySelectorAll(sel + ' *')]
+             .filter(e => e.getBoundingClientRect().width > 100)
+             .map(e => getComputedStyle(e).backgroundImage || '')
+             .filter(bg => bg.includes('url('))""",
+        _cfg()["selector"],
+    )
+
+
 @allure.story(MODULE)
 @allure.title("WEB-144 产业政策-左侧宣传图文案与图片")
 @case("WEB-144", module=MODULE, layer="spec")
@@ -76,18 +92,15 @@ def test_policy_promo(floor) -> None:
     imgs = poll_until(floor.page, floor.images,
                       lambda i: not i["complete"] or i["natural"][0] == 0,
                       "产业政策宣传图", allow_empty=True)
+    big = [i for i in imgs if i["width"] > 100]
 
     # 宣传图可能是背景图（webp 大图），img 与 background-image 二者取其一即可
-    has_bg = floor.page.evaluate(
-        """(sel) => [...document.querySelectorAll(sel + ' *')].some(e => {
-            const bg = getComputedStyle(e).backgroundImage || '';
-            return bg.includes('url(') && e.getBoundingClientRect().width > 100;
-        })""",
-        _cfg()["selector"],
-    )
-    assert imgs is not None, "左侧宣传图轮询未返回结果"
-    big = [i for i in imgs if i["width"] > 100]
-    assert big or has_bg, "左侧宣传图未渲染（既无大图 img，也无背景图）"
+    bgs: list[str] = []
+    if not big:
+        floor.page.locator(_cfg()["selector"]).scroll_into_view_if_needed(timeout=8000)
+        bgs = poll_until(floor.page, lambda: _promo_backgrounds(floor.page),
+                         lambda bg: not bg, "产业政策宣传背景图")
+    assert big or bgs, "左侧宣传图未渲染（既无大图 img，也无背景图）"
 
 
 # ==================== 标签切换 ====================
