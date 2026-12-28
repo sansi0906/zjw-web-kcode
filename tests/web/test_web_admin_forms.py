@@ -3772,3 +3772,197 @@ def test_public_robot_pages_list_detail_and_disable(page: Page) -> None:
             cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
         db.commit()
         db.close()
+
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-153 机器人类型编辑：改名+优先级 后台→接口→库→后台/官网类型下拉")
+@case("PERM-153", module="管理后台关键表单", layer="flow")
+def test_robot_type_edit_name_and_sort(page: Page) -> None:
+    """`PUT /robot-type/{id}` 只校验名称重复，`sort` 落库后应被两个 list 接口消费。
+
+    后台类型表列展示「优先级」，官网 PC 的类型筛选下拉直接吃 `/gw/robot-type/list`。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    old_name = f"AUTOTEST_ROBOT_TYPE_EOLD{marker}_U"
+    new_name = f"AUTOTEST_ROBOT_TYPE_ENEW{marker}_U"
+    ids: dict[str, int] = {}
+    try:
+        token = api.login()
+        assert business_ok(api.call("POST", "/robot-type", token=token,
+                                    json_body={"name": old_name, "sort": 100})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token,
+                            params={"page": 1, "limit": 10, "name": old_name})
+        ids["type"] = int(tpage["data"]["list"][0]["id"])
+
+        _login_manager(page)
+        _open_manager(page, ROBOT_TYPE_ROUTE)
+        name_field = page.locator('input[placeholder*="类型名称"]').first
+        expect(name_field).to_be_visible(timeout=15000)
+        name_field.fill(old_name)
+        with page.expect_response(
+            lambda r: "/robot-type/page" in r.url and r.request.method == "GET"
+        ):
+            page.get_by_role("button", name="查询", exact=True).click()
+        row = page.locator(".el-table__body-wrapper tbody tr").filter(has_text=old_name).first
+        expect(row).to_be_visible(timeout=15000)
+        row.get_by_role("button", name="编辑", exact=True).click()
+
+        dlg = page.locator(".el-dialog:visible").filter(has_text="机器人类型编辑").first
+        expect(dlg).to_be_visible(timeout=15000)
+        name_item = dlg.locator(".el-form-item").filter(has_text="类型名称").first
+        sort_item = dlg.locator(".el-form-item").filter(has_text="优先级").first
+        expect(name_item.locator("input").first).to_have_value(old_name)
+        name_item.locator("input").first.fill(new_name)
+        sort_box = sort_item.locator("input").first
+        expect(sort_box).to_have_value("100")
+        sort_box.fill("1")
+        sort_box.blur()
+
+        with page.expect_response(
+            lambda r: "/robot-type" in r.url and r.request.method == "PUT"
+        ) as saved:
+            dlg.get_by_role("button", name="确定", exact=True).click()
+        payload = saved.value.request.post_data_json
+        # el-input-number 提交时把数字序列化成字符串，按数值比较即可
+        assert payload["name"] == new_name and int(payload["sort"]) == 1, payload
+        expect(dlg).to_be_hidden(timeout=15000)
+
+        with db.cursor() as cur:
+            cur.execute("select name, sort from robot_type where id=%s", (ids["type"],))
+            db_name, db_sort = cur.fetchone()
+        assert (db_name, db_sort) == (new_name, 1), (db_name, db_sort)
+
+        # 后台 UI 登录会挤掉先前 API token，接口断言前重新登录
+        token = api.login()
+
+        # 后台类型下拉（父页面 /robot-type/list）与官网 gw 类型下拉都要换成新名
+        _, backend_list = api.call("GET", "/robot-type/list", token=token)
+        backend_names = [x["name"] for x in backend_list["data"]]
+        assert new_name in backend_names and old_name not in backend_names, backend_names[-4:]
+        _, gw_list = api.call("GET", "/gw/robot-type/list", token=token)
+        gw_names = [x["name"] for x in gw_list["data"]]
+        assert new_name in gw_names and old_name not in gw_names, gw_names[-4:]
+
+        page.goto(absolute_url("/robot/robotList"), wait_until="domcontentloaded", timeout=45000)
+        expect(page.locator(".robot_list .item").first).to_be_visible(timeout=30000)
+        page.locator(".robot_list .n-base-selection").first.click()
+        menu = page.locator(".n-base-select-menu:visible").first
+        expect(menu).to_be_visible(timeout=10000)
+        expect(menu).to_contain_text(new_name, timeout=10000)
+        expect(menu).not_to_contain_text(old_name)
+    finally:
+        with db.cursor() as cur:
+            if "type" in ids:
+                cur.execute("delete from robot_type where id=%s", (ids["type"],))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_E%{marker}_U",))
+        db.commit()
+        db.close()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="BUG-056 机器人类型优先级(sort)未参与排序：/robot-type/list 与 /gw/robot-type/list 都只按物理顺序返回",
+)
+@allure.epic("管理后台")
+@allure.feature("配置类表单")
+@allure.title("PERM-154 机器人类型优先级应决定下拉顺序：sort 小的排前面")
+@case("PERM-154", module="管理后台关键表单", layer="flow")
+def test_robot_type_sort_should_order_list(page: Page) -> None:
+    """后台专门提供「优先级」字段，官网类型下拉应由它控制顺序（升序）。
+
+    实测两个 list 接口都没有 order by，返回顺序等于行物理顺序：先建的 sort=9999 仍排在 sort=1 前面。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    big = f"AUTOTEST_ROBOT_TYPE_SBIG{marker}_U"
+    small = f"AUTOTEST_ROBOT_TYPE_SSML{marker}_U"
+    ids: dict[str, int] = {}
+    try:
+        token = api.login()
+        for key, name, sort in (("big", big, 9999), ("small", small, 1)):
+            assert business_ok(api.call("POST", "/robot-type", token=token,
+                                        json_body={"name": name, "sort": sort})[1])
+            _, tpage = api.call("GET", "/robot-type/page", token=token,
+                                params={"page": 1, "limit": 10, "name": name})
+            ids[key] = int(tpage["data"]["list"][0]["id"])
+        for path in ("/robot-type/list", "/gw/robot-type/list"):
+            _, listing = api.call("GET", path, token=token)
+            names = [x["name"] for x in listing["data"]]
+            assert names.index(small) < names.index(big), f"{path} 顺序未按 sort: {names[-4:]}"
+    finally:
+        with db.cursor() as cur:
+            for key in ("big", "small"):
+                if key in ids:
+                    cur.execute("delete from robot_type where id=%s", (ids[key],))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_S%{marker}_U",))
+        db.commit()
+        db.close()
+
+
+@allure.epic("官网前台")
+@allure.feature("机器人频道")
+@allure.title("PERM-155 机器人详情异常降级：不存在/已删除 id 不白屏、不 5xx")
+@case("PERM-155", module="官网前台机器人频道", layer="boundary")
+def test_public_robot_detail_not_found_degrade(page: Page) -> None:
+    """详情页 catch 里只 console.error，页面应停在空态而不是崩溃或 5xx。
+
+    同时用一条「造完再物理删」的 id，覆盖真实历史链接被删后的访问场景。
+    """
+    db = connect_db()
+    api = ChainApi()
+    marker = _tag()
+    type_name = f"AUTOTEST_ROBOT_TYPE_NF{marker}_U"
+    info_name = f"AUTOTEST_ROBOT_NF{marker}_U"
+    ids: dict[str, int] = {}
+    try:
+        token = api.login()
+        code, missing_resp = api.call("GET", "/gw/robot-info/2669999999999999999", token=token)
+        assert code != 0 or not missing_resp.get("data"), missing_resp
+
+        assert business_ok(api.call("POST", "/robot-type", token=token,
+                                    json_body={"name": type_name, "sort": 5})[1])
+        _, tpage = api.call("GET", "/robot-type/page", token=token,
+                            params={"page": 1, "limit": 10, "name": type_name})
+        ids["type"] = int(tpage["data"]["list"][0]["id"])
+        _, cover = api.call("POST", "/sys/file/upload", token=token,
+                            files={"file": ("autotest.png", _png(), "image/png")})
+        assert business_ok(api.call("POST", "/robot-info", token=token, json_body={
+            "name": info_name, "typeId": ids["type"], "constructionScene": f"AUTOTEST降级场景{marker}",
+            "productAdvantages": f"<p>AUTOTEST降级优势{marker}</p>",
+            "cover": cover["data"]["uri"], "videoIntr": cover["data"]["uri"],
+        })[1])
+        _, rows = api.call("GET", "/robot-info/page", token=token,
+                           params={"page": 1, "limit": 10, "name": info_name})
+        ids["info"] = int(rows["data"]["list"][0]["id"])
+        with db.cursor() as cur:
+            cur.execute("delete from robot_info where id=%s", (ids["info"],))
+        db.commit()
+
+        def check(url: str) -> None:
+            with page.expect_response(lambda r: "/gw/robot-info/" in r.url) as got:
+                page.goto(absolute_url(url), wait_until="domcontentloaded", timeout=45000)
+            assert got.value.status < 500, got.value.status
+            body = page.locator("body")
+            expect(body).to_be_visible(timeout=20000)
+            text = body.inner_text()
+            assert "NaN" not in text and "undefined" not in text, text[:200]
+            assert info_name not in text, "已删除数据不应渲染"
+            # PC 会设置“机器人详情”标题，H5 沿用站点标题，这里只保证有可读内容、不白屏
+            assert len(text.strip()) > 0, "页面空白"
+
+        check("/robot/robotDetails/2669999999999999999")
+        check(f"/robot/robotDetails/{ids['info']}")
+        check("/mobile/robot/robotDetails/2669999999999999999")
+    finally:
+        with db.cursor() as cur:
+            if "info" in ids:
+                cur.execute("delete from robot_info where id=%s", (ids["info"],))
+            if "type" in ids:
+                cur.execute("delete from robot_type where id=%s", (ids["type"],))
+            cur.execute("delete from robot_info where name like %s", (f"AUTOTEST_ROBOT_%{marker}_U",))
+            cur.execute("delete from robot_type where name like %s", (f"AUTOTEST_ROBOT_TYPE_%{marker}_U",))
+        db.commit()
+        db.close()
