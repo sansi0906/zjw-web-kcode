@@ -378,7 +378,8 @@ def test_association_create_update(operator_api: tuple[ChainApi, str]) -> None:
     api, token = operator_api
     uid = _uid()
     name = f"AUTOTEST_ASSOC_{uid}"
-    payload = {"name": name, "contactName": "AUTOTEST", "contactPhone": f"139{uid[-8:]}"}
+    phone = f"139{uid[-8:]}"
+    payload = {"name": name, "contactName": "AUTOTEST", "contactPhone": phone}
     try:
         resp, body = api.call("POST", "/association", token=token, json_body=payload)
         assert resp.status_code == 200 and business_ok(body), f"协会新增失败: {body}"
@@ -391,4 +392,17 @@ def test_association_create_update(operator_api: tuple[ChainApi, str]) -> None:
         )
         assert resp.status_code == 200 and business_ok(body), f"协会修改失败: {body}"
     finally:
-        _db_delete("industry_association", "name", name)
+        # `POST /association` 会连带建 sys_org(id=协会id) + sys_user(type=2) + 协会角色，
+        # 只删 industry_association 会留下孤儿组织/账号（历史累积 30+ 条 AUTOTEST_ASSOC_*）：
+        conn = connect_db()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "delete from sys_user_role where user_id in (select id from sys_user where mobile=%s)", (phone,)
+                )
+                cur.execute("delete from sys_user where mobile=%s", (phone,))
+                cur.execute("delete from sys_org where name=%s", (name,))
+                cur.execute("delete from industry_association where name=%s", (name,))
+            conn.commit()
+        finally:
+            conn.close()
